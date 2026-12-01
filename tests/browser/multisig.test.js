@@ -40,7 +40,7 @@ test('the Multisig tab opens the page on Arbitrum with a configuration dropdown 
   assert.equal(await page.$$eval('.owner', els => els.length), 3, 'three owner cards')
 })
 
-test('the two configurations show different owners: three seed accounts, or seed plus Dfns and Openfort', async (t) => {
+test('the two configurations show different owners: three seed accounts, or seed plus Turnkey and Openfort', async (t) => {
   if (guard(t)) return
   await page.selectOption('.select', 'seed')
   await page.waitForFunction(() => !/Loading the Safe/.test(document.querySelector('.banner')?.innerText || ''), null, { timeout: 15000 })
@@ -51,7 +51,7 @@ test('the two configurations show different owners: three seed accounts, or seed
   await page.selectOption('.select', 'mixed')
   await page.waitForFunction(() => !/Loading the Safe/.test(document.querySelector('.banner')?.innerText || ''), null, { timeout: 15000 })
   const mixed = await page.$$eval('.owner .owner-head .label', els => els.map(e => e.textContent))
-  assert.deepEqual([...mixed].sort(), ['Dfns #0', 'Openfort', 'Seed phrase #0'])
+  assert.deepEqual([...mixed].sort(), ['Openfort', 'Seed phrase #0', 'Turnkey #0'])
   assert.deepEqual(await page.$$eval('.owner .custody', els => els.map(e => e.textContent).sort()), ['local', 'remote', 'remote'])
 })
 

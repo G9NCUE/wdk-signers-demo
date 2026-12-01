@@ -91,10 +91,14 @@ function mustHave (key) {
 const pem = (value) => value.replace(/\\n/g, '\n').trim() + '\n'
 
 // one entry per provider: `root` is the default network's root, `roots` one per supported network
-// (the same object when the provider's key is chain-agnostic), children keyed by network and path
+// (the same object when the provider's key is chain-agnostic), children keyed by network and path.
+// A provider named in HIDDEN_SIGNERS (comma-separated ids, e.g. "dfns,fireblocks") is left out
+// altogether: not built, not listed, so the page never offers it.
 export function buildRegistry () {
   const registry = new Map()
+  const hidden = new Set((env.HIDDEN_SIGNERS ?? '').split(',').map(s => s.trim()).filter(Boolean))
   for (const p of PROVIDERS) {
+    if (hidden.has(p.id)) continue
     try {
       const networks = networksOf(p.id)
       const roots = {}

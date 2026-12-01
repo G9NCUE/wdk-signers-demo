@@ -150,3 +150,17 @@ test('a Blob store that cannot win after five attempts says so instead of droppi
   blob.put = async () => { throw new BlobPreconditionFailedError() }
   await assert.rejects(new SafeBlobStore('safe/y.json', { blob }).write(d => { d.safe = { address: '0x' } }), BlobPreconditionFailedError)
 })
+
+test('HIDDEN_SIGNERS keeps a provider out of the registry: not built, not listed', async () => {
+  const { buildRegistry } = await import('../server/registry.js')
+  const before = process.env.HIDDEN_SIGNERS
+  try {
+    delete process.env.HIDDEN_SIGNERS
+    assert.deepEqual([...buildRegistry().keys()], ['turnkey', 'dfns', 'openfort', 'fireblocks'])
+    process.env.HIDDEN_SIGNERS = 'dfns, fireblocks'
+    assert.deepEqual([...buildRegistry().keys()], ['turnkey', 'openfort'])
+  } finally {
+    if (before === undefined) delete process.env.HIDDEN_SIGNERS
+    else process.env.HIDDEN_SIGNERS = before
+  }
+})

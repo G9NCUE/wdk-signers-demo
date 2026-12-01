@@ -25,7 +25,7 @@ after(async () => { await browser?.close() })
 
 const guard = (t) => { if (skip) { t.skip(skip); return true } return false }
 
-test('the picker lists the seven signers with their custody badge', async (t) => {
+test('the picker lists the browser signers, then the ones the service offers, with their custody badge', async (t) => {
   if (guard(t)) return
   await page.goto(URL)
   await page.waitForSelector('.chip')
@@ -35,8 +35,10 @@ test('the picker lists the seven signers with their custody badge', async (t) =>
   await page.click('.chip')
   await page.waitForSelector('.sheet')
   const rows = await page.$$eval('.signer', els => els.map(b => [b.querySelector('.label').textContent, b.querySelector('.where').textContent, !b.disabled]))
-  assert.deepEqual(rows.map(r => r[0]), ['Seed phrase', 'Ledger', 'MetaMask', 'Turnkey', 'Dfns', 'Openfort', 'Fireblocks'])
-  assert.deepEqual(rows.map(r => r[1]), ['local', 'hardware', 'extension', 'remote', 'remote', 'remote', 'remote'])
+  // the service may hide providers (HIDDEN_SIGNERS), so its own list says which remote ones to expect
+  const remote = await page.evaluate(() => fetch('/api/signers').then(r => r.json()).then(l => l.map(s => s.label)))
+  assert.deepEqual(rows.map(r => r[0]), ['Seed phrase', 'Ledger', 'MetaMask', ...remote])
+  assert.deepEqual(rows.map(r => r[1]), ['local', 'hardware', 'extension', ...remote.map(() => 'remote')])
   assert.equal(rows[0][2], true, 'the seed signer is always available')
 })
 

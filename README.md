@@ -55,7 +55,7 @@ The **WDK Multisig** tab (top bar) drives a [Safe](https://safe.global) 2-of-3 t
 | Configuration | Owners | What it shows |
 |---|---|---|
 | Seed only | seed #0, #1, #2 | the plain 2-of-3 on one key source |
-| Multi-signer | seed #0, Dfns #0, Openfort | three custody models on one Safe: a page key, an MPC key behind an API, a TEE wallet behind an API |
+| Multi-signer | seed #0, Turnkey #0, Openfort | three custody models on one Safe: a page key, an HD wallet key behind an API, a TEE wallet behind an API |
 
 One thing the page makes visible: Candide's token paymaster signs a sponsorship valid for **three
 minutes**, and the owners' signatures cover it (`paymasterAndData` is in the SafeOp). A proposal
@@ -69,10 +69,10 @@ The page is laid out the way Safe{Wallet} tells a multisig transaction. The Safe
 badge: clicking one makes the page **act as** it, the equivalent of connecting a wallet. Transactions
 are a **Queue** and a **History**; a row carries its nonce, what it sends, "1 out of 2", a status
 (Needs confirmation, Awaiting execution, Executed, Expired) and one button for the signer acted as:
-"Confirm as Dfns #0", "Execute as Openfort", or a disabled "Signed". An open row shows what the
+"Confirm as Turnkey #0", "Execute as Openfort", or a disabled "Signed". An open row shows what the
 transaction does on the left (recipient, nonce, SafeOp hash, paymaster, sponsorship countdown, raw user
 operation) and who signed on the right, every owner listed, with what its provider received (EIP-712
-typed data for Dfns, a 32-byte digest for Openfort, the local key for the seed). The Safe's on-chain
+typed data for Turnkey, a 32-byte digest for Openfort, the local key for the seed). The Safe's on-chain
 movements sit beside, above the log. The Safe pays its gas in USDT0 through Candide's token paymaster
 (EntryPoint v0.6): no ETH anywhere, and the deployment rides in the first executed operation. Arbitrum
 One only. A transfer is USDT0 only, to one of the owners or to any address; the Safe is the sender, the
@@ -123,7 +123,7 @@ server/
   safe.js                        the Safe routes: one Safe per network and configuration, proposals, confirmations, executions
   safe/store.js                  the JSON file behind each Safe; safe/blob-store.js the same document in Vercel Blob
   gate.js                        the passcode session of a deployment, used by middleware.js and the service
-  safe-spike.mjs                 the first end-to-end run of the Safe from Node (seed, Dfns, Openfort); still runs, on the same config as the page
+  safe-spike.mjs                 the first end-to-end run of the Safe from Node (seed, Dfns, Openfort), the page's first Multi-signer; still runs when Dfns is configured
   history.js                     Blockscout and WDK indexer, merged
   probe.js                       every signer call from Node, through the real WalletManagerEvm
   setup-openfort.mjs             one-time: creates the Openfort backend wallet, prints the .env line
@@ -178,6 +178,7 @@ Environment variables of the project, Production and Preview:
 | `VITE_DEMO_SEED_PHRASE` | one seed for every presenter, read at build time; without it each browser makes its own empty seed, and the "Seed only" Safe belongs to whoever created it. A dedicated seed holding small amounts |
 | provider variables | as in `.env.example`, with the PEMs inline |
 | `WDK_INDEXER_API_KEY` | optional, the USDT half of the history |
+| `HIDDEN_SIGNERS` | optional, providers left out of the page, comma-separated ids; `dfns,fireblocks` on the team deployment for now, since neither has working keys there |
 | `BLOB_READ_WRITE_TOKEN` | set by connecting the Blob store |
 
 `VITE_` variables are baked into the bundle at build time: redeploy after changing one. Vercel refuses the Sensitive type for a `VITE_` variable, so `VITE_DEMO_SEED_PHRASE` is a plain one; the passcode is what keeps the bundle that carries it private.

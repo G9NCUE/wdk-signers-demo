@@ -11,8 +11,8 @@ export const CONFIGS = [
   {
     id: 'mixed',
     label: 'Multi-signer',
-    blurb: 'one seed account, a Dfns MPC key and an Openfort backend wallet, three custody models on one Safe',
-    owners: [{ signerId: 'seed', index: 0 }, { signerId: 'dfns', index: 0 }, { signerId: 'openfort', index: 0 }],
+    blurb: 'one seed account, a Turnkey HD wallet key and an Openfort backend wallet, three custody models on one Safe',
+    owners: [{ signerId: 'seed', index: 0 }, { signerId: 'turnkey', index: 0 }, { signerId: 'openfort', index: 0 }],
     threshold: 2
   }
 ]

@@ -13,9 +13,11 @@ function storedTestnet () { try { return localStorage.getItem(TESTNET_KEY) === '
 
 // the two pages, as tabs in the top bar; the hash keeps the page across reloads
 const PAGES = [
-  { id: 'wallet', hash: '#wallet', label: 'WDK Signers', subtitle: (net) => <>One <code>WalletManagerEvm</code>, one <code>ISigner</code> at a time. Seven signers behind the same contract, on {net.label}.</> },
+  { id: 'wallet', hash: '#wallet', label: 'WDK Signers', subtitle: (net, count) => <>One <code>WalletManagerEvm</code>, one <code>ISigner</code> at a time. {COUNT[count] ?? count} signers behind the same contract, on {net.label}.</> },
   { id: 'multisig', hash: '#multisig', label: 'WDK Multisig', subtitle: (net) => <>A Safe 2-of-3 whose owners are signers of the catalogue. Proposed, approved and executed through <code>ISigner</code>, on {net.label}.</> }
 ]
+// the number of signers in the picker, in words for the subtitle
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 const pageFromHash = () => PAGES.find(p => p.hash === window.location.hash)?.id ?? 'wallet'
 
 
@@ -246,7 +248,7 @@ export default function App () {
             </a>
             <div className='topbar-title'>
               <h1>{PAGES.find(p => p.id === view).label}</h1>
-              <p className='subtitle'>{PAGES.find(p => p.id === view).subtitle(net)}</p>
+              <p className='subtitle'>{PAGES.find(p => p.id === view).subtitle(net, signers.length)}</p>
             </div>
             <ul className='nav' role='tablist' aria-label='Pages'>
               {PAGES.map(p => <li key={p.id}><a href={p.hash} role='tab' aria-selected={view === p.id} aria-current={view === p.id ? 'page' : undefined}>{p.label}</a></li>)}
