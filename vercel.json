@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 120,
+      "includeFiles": "node_modules/{sodium-native,bare-module-lexer,bare-type-stripper}/prebuilds/linux-x64/**"
+    }
+  }
+}

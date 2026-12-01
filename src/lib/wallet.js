@@ -1,6 +1,6 @@
 import WalletManagerEvm from '@tetherto/wdk-wallet-evm'
 import { WalletAccountEvm7702Gasless } from '@tetherto/wdk-wallet-evm-7702-gasless'
-import { JsonRpcProvider, Transaction, formatEther, formatUnits, parseEther, parseUnits, verifyMessage } from 'ethers'
+import { Interface, JsonRpcProvider, Transaction, formatEther, formatUnits, parseEther, parseUnits, verifyMessage } from 'ethers'
 import { DEFAULT_NETWORK, networkOf } from './networks.js'
 
 export { parseEther, parseUnits, formatUnits }
@@ -155,27 +155,35 @@ export const ACTIONS = {
           details: { from: address, ...options, toLabel, userOperationHash: hash, feeInToken: fee, via: '7702 gasless, gas paid in the token through the paymaster', bundler: network.gasless.bundlerUrl, explorer: `${explorer}/address/${address}` }
         }
       }
-      const { hash, fee } = await account.transfer(options)
+      // an injected wallet never hands back a signed transaction, so the token transfer goes through
+      // its own eth_sendTransaction, as the native coin does below
+      const { hash, fee } = walletSends(signer)
+        ? await signer.sendTransaction({ to: asset.address, value: 0n, data: ERC20.encodeFunctionData('transfer', [to, value]) })
+        : await account.transfer(options)
       return {
         ok: true,
         text: `sent ${human} to ${toLabel}, ${hash}`,
         link: `${explorer}/tx/${hash}`,
-        details: { from: address, ...options, toLabel, hash, fee, via: 'WalletAccountEvm.transfer, gas in the native coin', explorer: `${explorer}/tx/${hash}` }
+        details: { from: address, ...options, toLabel, hash, fee, via: walletSends(signer) ? 'the wallet (eth_sendTransaction), ERC-20 transfer, gas in the native coin' : 'WalletAccountEvm.transfer, gas in the native coin', explorer: `${explorer}/tx/${hash}` }
       }
     }
 
     const request = { to, value, data: '0x' }
-    const { hash, fee } = typeof signer?.sendTransaction === 'function'
+    const { hash, fee } = walletSends(signer)
       ? await signer.sendTransaction(request)
       : await account.sendTransaction(request)
     return {
       ok: true,
       text: `sent ${formatEther(value)} ${network.native} to ${toLabel}, ${hash}`,
       link: `${explorer}/tx/${hash}`,
-      details: { from: address, ...request, toLabel, hash, fee, via: signer?.sendTransaction ? 'the wallet (eth_sendTransaction)' : 'WDK sendTransaction, eth_sendRawTransaction', explorer: `${explorer}/tx/${hash}` }
+      details: { from: address, ...request, toLabel, hash, fee, via: walletSends(signer) ? 'the wallet (eth_sendTransaction)' : 'WDK sendTransaction, eth_sendRawTransaction', explorer: `${explorer}/tx/${hash}` }
     }
   }
 }
+
+// an injected wallet signs and broadcasts itself (wdk-signer-eip1193-evm): the only signer with sendTransaction
+const walletSends = (signer) => typeof signer?.sendTransaction === 'function'
+const ERC20 = new Interface(['function transfer(address to, uint256 amount) returns (bool)'])
 
 // details go to the log as text, bigints and nested objects included
 export function formatDetails (details) {

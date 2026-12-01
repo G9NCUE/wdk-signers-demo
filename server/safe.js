@@ -1,10 +1,10 @@
 // The Safe side of the service: one Safe per network and configuration ("seed" for three accounts
 // of one seed, "mixed" for one seed account and two other signers, any slug works), described in
-// `.safe/<network>.<config>.json`, and the multisig coordinator over the same file. Owners are
+// one document per pair (`<network>.<config>`: a file under .safe/ locally, a private blob on a
+// deployment, see server/safe/store.js), and the multisig coordinator over the same document. Owners are
 // recovered from their signatures, so the service never needs a key: it only checks that a
 // signature comes from one of the Safe's owners.
 import { Hono } from 'hono'
-import { join } from 'node:path'
 import { getAddress } from 'ethers'
 import { NETWORKS } from '../src/lib/networks.js'
 import { networksOf } from '../src/lib/support.js'
@@ -12,16 +12,16 @@ import { deterministicSalt, normaliseOwners, predictSafeAddress } from '../src/l
 import LocalCoordinator from '../src/lib/safe/local-coordinator.js'
 import { expiryOf } from '../src/lib/safe/paymaster.js'
 import { json, readJson } from './http.js'
-import SafeFileStore from './safe/store.js'
 
 const CONFIG = /^[a-z0-9][a-z0-9-]{0,31}$/
 
-export function createSafeRoutes ({ dir, log = console.error }) {
+// storeFor(key) makes the store of one Safe, `key` being "<network>.<config>"
+export function createSafeRoutes ({ storeFor, log = console.error }) {
   const app = new Hono()
   const stores = new Map()
   const storeOf = (network, config) => {
     const key = `${network}.${config}`
-    if (!stores.has(key)) stores.set(key, new SafeFileStore(join(dir, `${key}.json`)))
+    if (!stores.has(key)) stores.set(key, storeFor(key))
     return stores.get(key)
   }
   const fail = (c, message, status = 400) => c.json({ error: message }, status)
@@ -33,7 +33,7 @@ export function createSafeRoutes ({ dir, log = console.error }) {
     const config = c.req.param('config')
     if (!CONFIG.test(config)) return fail(c, `bad configuration name ${config}`, 404)
     const store = storeOf(net.id, config)
-    const safe = store.read().safe
+    const { safe } = await store.read()
     c.set('net', net)
     c.set('config', config)
     c.set('store', store)
@@ -72,7 +72,10 @@ export function createSafeRoutes ({ dir, log = console.error }) {
         saltNonce,
         createdAt: new Date().toISOString()
       }
-      c.get('store').write(d => { d.safe = safe })
+      await c.get('store').write(d => {
+        if (d.safe) throw new Error(`a Safe was just created for ${c.get('config')} on ${net.label}`)
+        d.safe = safe
+      })
       return json(c, { network: net.id, config: c.get('config'), safe }, 201)
     } catch (e) {
       log(`[safe] create ${c.get('config')} on ${net.id}: ${e.message}`)
@@ -81,8 +84,8 @@ export function createSafeRoutes ({ dir, log = console.error }) {
   })
 
   // forgets the description and the proposals; the chain keeps whatever was deployed
-  app.delete('/:network/:config', (c) => {
-    c.get('store').write(d => { d.safe = null; d.proposals = {}; d.messages = {} })
+  app.delete('/:network/:config', async (c) => {
+    await c.get('store').write(d => { d.safe = null; d.proposals = {}; d.messages = {} })
     return c.body(null, 204)
   })
 
@@ -106,8 +109,8 @@ export function createSafeRoutes ({ dir, log = console.error }) {
     }
   }
 
-  app.get('/:network/:config/proposals', (c) => {
-    const list = Object.values(c.get('store').read().proposals).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+  app.get('/:network/:config/proposals', async (c) => {
+    const list = Object.values((await c.get('store').read()).proposals).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     return json(c, list.map(r => withSigners(c, r)))
   })
 
@@ -142,17 +145,19 @@ export function createSafeRoutes ({ dir, log = console.error }) {
   // the page reports the execution: the user operation hash, who sent it, later the receipt
   app.post('/:network/:config/proposals/:id/execution', async (c) => {
     const id = c.req.param('id')
-    const store = c.get('store')
-    if (!store.get(id)) return fail(c, 'unknown proposal', 404)
-    const previous = store.get(id)
-    const execution = { at: previous.execution?.at ?? new Date().toISOString(), ...(await readJson(c)) }
-    store.set(id, {
-      ...previous,
-      execution,
-      // what the module reads to answer `status: 'executed'`
-      userOperation: { ...previous.userOperation, ethereumTxHash: execution.txHash ?? execution.hash }
+    if (id.startsWith('msg:') || !(await c.get('store').get(id))) return fail(c, 'unknown proposal', 404)
+    const reported = await readJson(c)
+    const record = await c.get('store').update(id, (previous) => {
+      if (!previous) return previous
+      const execution = { at: previous.execution?.at ?? new Date().toISOString(), ...reported }
+      return {
+        ...previous,
+        execution,
+        // what the module reads to answer `status: 'executed'`
+        userOperation: { ...previous.userOperation, ethereumTxHash: execution.txHash ?? execution.hash }
+      }
     })
-    return json(c, withSigners(c, store.get(id)))
+    return record ? json(c, withSigners(c, record)) : fail(c, 'unknown proposal', 404)
   })
 
   app.post('/:network/:config/messages', async (c) => {

@@ -1,5 +1,7 @@
 // Builds one root signer per provider from the environment. A provider whose variables are
 // missing is listed as unavailable, with the reason, so the UI can say what is not configured.
+// Private keys come from a file locally (DFNS_PRIVATE_KEY_FILE, FIREBLOCKS_SECRET_KEY_FILE) or inline
+// (DFNS_PRIVATE_KEY, FIREBLOCKS_SECRET_KEY), which is how a deployment has them.
 import { readFileSync } from 'node:fs'
 import { Turnkey } from '@turnkey/sdk-server'
 import { DfnsApiClient } from '@dfns/sdk'
@@ -43,7 +45,7 @@ export const PROVIDERS = [
     // a Dfns wallet is bound to one network, so one root per network, all on the same derived keys
     build (networkId) {
       need('DFNS_AUTH_TOKEN', 'DFNS_CRED_ID', 'DFNS_MASTER_KEY_ID')
-      const privateKey = env.DFNS_PRIVATE_KEY ?? readFileSync(mustHave('DFNS_PRIVATE_KEY_FILE'), 'utf8')
+      const privateKey = env.DFNS_PRIVATE_KEY ? pem(env.DFNS_PRIVATE_KEY) : readFileSync(mustHave('DFNS_PRIVATE_KEY_FILE'), 'utf8')
       const client = new DfnsApiClient({
         baseUrl: env.DFNS_API_URL || 'https://api.dfns.io',
         authToken: env.DFNS_AUTH_TOKEN,
@@ -68,11 +70,11 @@ export const PROVIDERS = [
     kind: 'MPC vault account, RAW signing',
     // a vault asset is per network (ETH_TEST5 on Sepolia, ETH-AETH on Arbitrum), so one root per network
     build (networkId) {
-      need('FIREBLOCKS_API_KEY', 'FIREBLOCKS_SECRET_KEY_FILE', 'FIREBLOCKS_VAULT_ACCOUNT_ID')
+      need('FIREBLOCKS_API_KEY', 'FIREBLOCKS_VAULT_ACCOUNT_ID')
       const basePaths = { sandbox: BasePath.Sandbox, us: BasePath.US, eu: BasePath.EU, eu2: BasePath.EU2 }
       const client = new Fireblocks({
         apiKey: env.FIREBLOCKS_API_KEY,
-        secretKey: readFileSync(env.FIREBLOCKS_SECRET_KEY_FILE, 'utf8'),
+        secretKey: env.FIREBLOCKS_SECRET_KEY ? pem(env.FIREBLOCKS_SECRET_KEY) : readFileSync(mustHave('FIREBLOCKS_SECRET_KEY_FILE'), 'utf8'),
         basePath: basePaths[env.FIREBLOCKS_BASE_PATH || 'sandbox']
       })
       return new FireblocksSignerEvm({ client, vaultAccountId: env.FIREBLOCKS_VAULT_ACCOUNT_ID, assetId: env.FIREBLOCKS_ASSET_ID || NETWORKS[networkId].fireblocksAsset })
@@ -84,6 +86,9 @@ function mustHave (key) {
   need(key)
   return env[key]
 }
+
+// a PEM pasted on one line keeps its line breaks as \n
+const pem = (value) => value.replace(/\\n/g, '\n').trim() + '\n'
 
 // one entry per provider: `root` is the default network's root, `roots` one per supported network
 // (the same object when the provider's key is chain-agnostic), children keyed by network and path

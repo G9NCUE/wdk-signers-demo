@@ -100,6 +100,7 @@ export default function App () {
     if (!entry.available) return
     setSheet(false)
     setNetSheet(false)
+    setSend(null) // its recipients and asset belong to the previous signer and network
     const gen = ++generation.current
     walletRef.current?.wallet.dispose()
     walletRef.current = null
@@ -163,10 +164,13 @@ export default function App () {
     const entry = accounts[current]
     if (!entry) return
     setBusy(name)
+    // taken before the action: a switch during a send must not let the refresh below write the
+    // previous wallet's accounts under the new selection
+    const gen = generation.current
     try {
       const result = await ACTIONS[name](entry.account, walletRef.current?.signer, { net, ...args })
       append({ ...result, signer: selected.label, account: entry.index })
-      if (name === 'send') { const gen = generation.current; setTimeout(() => { refreshBalances(accounts, net, gen); if (gen === generation.current) setHistoryTick(t => t + 1) }, 15000) }
+      if (name === 'send') setTimeout(() => { refreshBalances(accounts, net, gen); if (gen === generation.current) setHistoryTick(t => t + 1) }, 15000)
     } catch (e) {
       append({ ok: false, signer: selected.label, account: entry.index, text: e.message, details: errorDetails(e) })
     } finally {
@@ -178,8 +182,10 @@ export default function App () {
   const openSend = useCallback(async () => {
     const from = accounts[current]?.address
     const usdt = net.tokens[0] ?? null
+    const gen = generation.current
     setSend({ targets: [], loading: true, to: null, toLabel: null, amount: usdt ? '1' : DEFAULT_AMOUNT, asset: usdt, gasless: Boolean(usdt && net.gasless && selected?.can?.signAuthorization !== false) })
     const targets = await recipients(signers.filter(s => s.networks?.includes(net.id)), { net, exclude: from })
+    if (gen !== generation.current) return // resolved for a signer or network that is gone
     const first = targets.find(g => g.accounts.length)
     setSend(s => s && { ...s, targets, loading: false, to: first?.accounts[0].address ?? null, toLabel: first ? targetLabel(first, first.accounts[0]) : null })
   }, [accounts, current, signers, net, selected])
@@ -222,8 +228,8 @@ export default function App () {
     if (!account?.address) return
     let alive = true
     loadHistory(account.address, 20, net.id)
-      .then(h => alive && setHistory({ ...h, tick: historyTick, network: net.id }))
-      .catch(e => alive && setHistory({ error: e.message, address: account.address, entries: [], tick: historyTick }))
+      .then(h => alive && setHistory({ ...h, address: account.address, tick: historyTick, network: net.id }))
+      .catch(e => alive && setHistory({ error: e.message, address: account.address, entries: [], tick: historyTick, network: net.id }))
     return () => { alive = false }
   }, [account?.address, historyTick, net.id])
   const historyView = account

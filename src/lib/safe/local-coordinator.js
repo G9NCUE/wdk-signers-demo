@@ -6,7 +6,8 @@ import { IMultisigCoordinator } from '@tetherto/wdk-protocol-multisig-safe'
 import { getAddress, recoverAddress } from 'ethers'
 
 export default class LocalCoordinator extends IMultisigCoordinator {
-  // store: { get(key), set(key, value) } async or not; a Map by default
+  // store: { get(key), set(key, value) } async or not, a Map by default; with update(key, fn) as
+  // well (the service's stores), each change of a record is one atomic read-modify-write
   constructor ({ store = new Map(), owners = [] } = {}) {
     super()
     this._store = store
@@ -17,11 +18,12 @@ export default class LocalCoordinator extends IMultisigCoordinator {
   async submitProposal (proposalId, proposal) {
     const known = await this.getProposal(proposalId)
     if (known) return known
-    const raw = proposerSignatureOf(proposal.userOperation.signature)
-    const owner = this._recover(proposalId, raw)
-    const record = { ...proposal, proposalId, confirmations: [{ owner, signature: raw, at: new Date().toISOString() }], createdAt: new Date().toISOString() }
-    await this._store.set(proposalId, record)
-    return record
+    return this._update(proposalId, (current) => {
+      if (current) return current
+      const raw = proposerSignatureOf(proposal.userOperation.signature)
+      const owner = this._recover(proposalId, raw)
+      return { ...proposal, proposalId, confirmations: [{ owner, signature: raw, at: new Date().toISOString() }], createdAt: new Date().toISOString() }
+    })
   }
 
   async getProposal (proposalId) {
@@ -29,13 +31,9 @@ export default class LocalCoordinator extends IMultisigCoordinator {
   }
 
   async confirmProposal (proposalId, signature) {
-    const record = await this.getProposal(proposalId)
-    if (!record) throw new Error(`unknown proposal ${proposalId}`)
+    if (!(await this.getProposal(proposalId))) throw new Error(`unknown proposal ${proposalId}`)
     const owner = this._recover(proposalId, signature)
-    if (record.confirmations.some(c => c.owner === owner)) return record
-    record.confirmations.push({ owner, signature, at: new Date().toISOString() })
-    await this._store.set(proposalId, record)
-    return record
+    return this._update(proposalId, (record) => confirmed(record, owner, signature, `unknown proposal ${proposalId}`))
   }
 
   // the module submits `{ message, signature }` and reads `record.message` back to hash it, so the
@@ -44,10 +42,11 @@ export default class LocalCoordinator extends IMultisigCoordinator {
   async submitMessage (safeAddress, messageId, { message, signature }) {
     const known = await this.getMessage(messageId)
     if (known) return known
-    const owner = this._recover(messageId, signature)
-    const record = { safeAddress, messageId, message, confirmations: [{ owner, signature, at: new Date().toISOString() }], createdAt: new Date().toISOString() }
-    await this._store.set(`msg:${messageId}`, record)
-    return record
+    return this._update(`msg:${messageId}`, (current) => {
+      if (current) return current
+      const owner = this._recover(messageId, signature)
+      return { safeAddress, messageId, message, confirmations: [{ owner, signature, at: new Date().toISOString() }], createdAt: new Date().toISOString() }
+    })
   }
 
   async getMessage (messageId) {
@@ -55,13 +54,16 @@ export default class LocalCoordinator extends IMultisigCoordinator {
   }
 
   async confirmMessage (messageId, signature) {
-    const record = await this.getMessage(messageId)
-    if (!record) throw new Error(`unknown message ${messageId}`)
+    if (!(await this.getMessage(messageId))) throw new Error(`unknown message ${messageId}`)
     const owner = this._recover(messageId, signature)
-    if (record.confirmations.some(c => c.owner === owner)) return record
-    record.confirmations.push({ owner, signature, at: new Date().toISOString() })
-    await this._store.set(`msg:${messageId}`, record)
-    return record
+    return this._update(`msg:${messageId}`, (record) => confirmed(record, owner, signature, `unknown message ${messageId}`))
+  }
+
+  async _update (key, fn) {
+    if (typeof this._store.update === 'function') return this._store.update(key, fn)
+    const next = fn(await this._store.get(key))
+    await this._store.set(key, next)
+    return next
   }
 
   _recover (hash, signature) {
@@ -69,6 +71,13 @@ export default class LocalCoordinator extends IMultisigCoordinator {
     if (this._owners.length && !this._owners.includes(owner)) throw new Error(`signature by ${owner}, not an owner of this Safe`)
     return owner
   }
+}
+
+// a record with the owner's signature added once; a second signature by the same owner changes nothing
+function confirmed (record, owner, signature, missing) {
+  if (!record) throw new Error(missing)
+  if (!record.confirmations.some(c => c.owner === owner)) record.confirmations.push({ owner, signature, at: new Date().toISOString() })
+  return record
 }
 
 // the proposer's signature travels inside the user operation, in the Safe 4337 module's format:

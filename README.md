@@ -119,14 +119,18 @@ src/
   lib/safe/                      owner shim, configs, module config and address prediction, remote and local coordinators, balances
 server/
   registry.js                    one root signer per provider, built from .env
-  app.js                         the routes; index.js is the listener
+  app.js                         the routes; index.js is the local listener, api/index.js the Vercel Function
   safe.js                        the Safe routes: one Safe per network and configuration, proposals, confirmations, executions
-  safe/store.js                  the JSON file behind each Safe
+  safe/store.js                  the JSON file behind each Safe; safe/blob-store.js the same document in Vercel Blob
+  gate.js                        the passcode session of a deployment, used by middleware.js and the service
   safe-spike.mjs                 the first end-to-end run of the Safe from Node (seed, Dfns, Openfort); still runs, on the same config as the page
   history.js                     Blockscout and WDK indexer, merged
   probe.js                       every signer call from Node, through the real WalletManagerEvm
   setup-openfort.mjs             one-time: creates the Openfort backend wallet, prints the .env line
   setup-fireblocks.mjs           one-time: creates the vault account and its Sepolia asset, prints the .env line
+api/index.js                     the service as one Vercel Function
+middleware.js                    Vercel Routing Middleware: the passcode gate in front of everything
+vercel.json                      /api/* to the function
 tests/                           see Tests
 ```
 
@@ -134,12 +138,12 @@ tests/                           see Tests
 
 ```
 git clone https://github.com/G9NCUE/wdk-signers-demo
-# the signer packages are linked from sibling folders, clone them next to it:
-for r in ledger turnkey dfns openfort fireblocks eip1193; do git clone https://github.com/G9NCUE/wdk-signer-$r-evm; done
 cd wdk-signers-demo && npm install
 cp .env.example .env      # fill the providers you have, the others show as unavailable
 npm run dev               # web on http://localhost:5173, service on 127.0.0.1:8787
 ```
+
+The six signer packages come from their GitHub repositories, pinned to a commit in `package.json`. To work on one of them alongside the demo, clone it next to this folder and `npm link` it; the shims in `vite.config.js` are pinned so a linked package still finds them.
 
 Requirements: Node 22 or later, Chrome or Edge for Ledger (WebHID) and MetaMask. The default network is
 Arbitrum One with real USDT0, so the sends need a little USDT0 on the demo seed (cents are enough, the fee
@@ -158,6 +162,28 @@ is paid in USDT0); on Sepolia, some ETH from any faucet.
 `.env.example` lists everything, including the optional endpoints. `.env` is gitignored, keep it
 mode 600.
 
+## Deploy on Vercel
+
+The same app runs as a Vercel project: the page is the Vite build, the service is one Vercel Function (`api/index.js`) behind `/api/*`. Three things change from the local setup.
+
+- **A passcode in front of everything.** The service signs with real keys on Arbitrum One and the page bundle carries the demo seed, so `middleware.js` serves a passcode page until the visitor has given `DEMO_PASSCODE`, then keeps them signed in for 30 days with a cookie. The bundle, the service and every other path are gated; only the fonts and the logo of the passcode page are not. The service checks the session again on its own routes. Changing `DEMO_PASSCODE` signs everybody out. Use a long one (four or five random words): it is the only lock on the keys.
+- **The Safe lives in Vercel Blob.** Each Safe and its proposals are one private blob, `safe/<network>.<config>.json`, read without cache and written conditionally on its ETag, so owners confirming at the same time on different instances keep every signature. Connect a Blob store to the project, which sets `BLOB_READ_WRITE_TOKEN`.
+- **Keys inline.** A function has no key files: set `DFNS_PRIVATE_KEY` and `FIREBLOCKS_SECRET_KEY` to the PEM itself (multi-line, or on one line with `\n`) instead of the `_FILE` variables.
+
+Environment variables of the project, Production and Preview:
+
+| Variable | Why |
+|---|---|
+| `DEMO_PASSCODE` | the gate; without it the deployment is open to anyone with the URL |
+| `VITE_DEMO_SEED_PHRASE` | one seed for every presenter, read at build time; without it each browser makes its own empty seed, and the "Seed only" Safe belongs to whoever created it. A dedicated seed holding small amounts |
+| provider variables | as in `.env.example`, with the PEMs inline |
+| `WDK_INDEXER_API_KEY` | optional, the USDT half of the history |
+| `BLOB_READ_WRITE_TOKEN` | set by connecting the Blob store |
+
+`VITE_` variables are baked into the bundle at build time: redeploy after changing one. Vercel refuses the Sensitive type for a `VITE_` variable, so `VITE_DEMO_SEED_PHRASE` is a plain one; the passcode is what keeps the bundle that carries it private.
+
+The project is connected to this repository: a push to `main` deploys production, any other branch a preview (on Hobby, previews open to the project owner only). `vercel.json` also ships the Linux binaries of `sodium-native` (and of the two `bare-*` addons the Safe module pulls in) with the function, since they are loaded by a computed path the file tracer does not follow; without them the function exits at its first request.
+
 ## Tests
 
 Three layers, nothing is ever broadcast:
@@ -166,7 +192,8 @@ Three layers, nothing is ever broadcast:
 npm test              # offline: bigint JSON, the HTTP signer protocol through the real WalletManagerEvm
                       # on the WDK's own signers, the history merge on stubbed replies, dispose ownership,
                       # the Safe service (two configurations, owners recovered from signatures, execution
-                      # recorded) and the owner shim on a remote account
+                      # recorded), the owner shim on a remote account, and what Vercel changes: the
+                      # passcode gate, a derived path on a fresh instance, racing writes to the Blob store
 npm run test:live     # every provider configured in .env, on every network it supports, service
                       # in-process: balances (ETH and USDT0), a transaction populated from the chain and
                       # signed, message, typed data, and on Arbitrum a gasless quote when the account holds
@@ -213,3 +240,5 @@ A prototype for the WDK "Abstract signer" work. It runs on Arbitrum One by defau
 so the demo seed (from `.env`, or generated per browser origin) is a hot key held by the page: keep small
 amounts on it, and note that a `VITE_` variable is shipped to the browser bundle. It tests a contract,
 it does not custody funds. Apache-2.0.
+
+On Vercel, the passcode is the one lock on the provider keys and the demo seed: share it only with the people who present the demo.

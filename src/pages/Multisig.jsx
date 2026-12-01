@@ -60,10 +60,12 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
   const safe = loaded.scope === scope ? loaded.safe : undefined // undefined: loading, null: none yet
   const proposals = loaded.scope === scope ? loaded.proposals : []
   const safeError = loaded.scope === scope ? loaded.error : null
-  const [balanceOf, setBalanceOf] = useState({ address: null, value: null })
-  const balances = safe && balanceOf.address === safe.address ? balanceOf.value : null
-  const [chainOf, setChainOf] = useState({ address: null, value: null }) // the Safe's transfers, from the explorer
-  const chain = safe && chainOf.address === safe.address ? chainOf.value : null
+  // kept per network and Safe address: a late refresh of another Safe adds its entry, it does not
+  // replace the one on screen
+  const [balanceOf, setBalanceOf] = useState({})
+  const balances = safe ? balanceOf[`${net.id}:${safe.address}`] ?? null : null
+  const [chainOf, setChainOf] = useState({}) // the Safe's transfers, from the explorer
+  const chain = safe ? chainOf[`${net.id}:${safe.address}`] ?? null : null
   const [openId, setOpenId] = useState(null) // the transaction row that is expanded
   const [tab, setTab] = useState('queue') // queue | history
   const [actingKey, setActingKey] = useState(null) // "signer:index", the owner the page acts as
@@ -127,8 +129,9 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
   // chain, including what this page did not do, like the first run from Node)
   const refreshBalances = useCallback(async (address) => {
     if (!address) return
-    try { setBalanceOf({ address, value: await balancesOf(address, net) }) } catch (e) { setBalanceOf({ address, value: { error: e.message } }) }
-    try { setChainOf({ address, value: await loadHistory(address, 12, net.id) }) } catch (e) { setChainOf({ address, value: { error: e.message, entries: [] } }) }
+    const key = `${net.id}:${address}`
+    try { const value = await balancesOf(address, net); setBalanceOf(m => ({ ...m, [key]: value })) } catch (e) { setBalanceOf(m => ({ ...m, [key]: { error: e.message } })) }
+    try { const value = await loadHistory(address, 12, net.id); setChainOf(m => ({ ...m, [key]: value })) } catch (e) { setChainOf(m => ({ ...m, [key]: { error: e.message, entries: [] } })) }
   }, [net, setBalanceOf, setChainOf])
 
   const refreshProposals = useCallback(async () => {
@@ -421,8 +424,12 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
   const forget = useCallback(async () => {
     const configLabel = CONFIGS.find(c => c.id === configId).label
     if (!window.confirm(`Forget the "${configLabel}" Safe and its proposals in the service? The chain keeps what was deployed.`)) return
-    await coordinator.forgetSafe()
-    append({ ok: true, signer: 'Safe', text: `forgot ${shortAddress(safe.address)} (${configLabel}) on ${net.label}` })
+    try {
+      await coordinator.forgetSafe()
+      append({ ok: true, signer: 'Safe', text: `forgot ${shortAddress(safe.address)} (${configLabel}) on ${net.label}` })
+    } catch (e) {
+      append({ ok: false, signer: 'Safe', text: e.message, details: errorDetails(e) })
+    }
     await refreshSafe()
   }, [coordinator, safe, net, append, refreshSafe, configId])
 
@@ -777,7 +784,7 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
             </div>
             <span className='txs-tools'>
               {acting && <span className='muted small'>acting as {custodyPill(acting, 'acting')}</span>}
-              <button className='link small' onClick={() => { refreshProposals(); refreshBalances(safe.address) }}>refresh</button>
+              <button className='link small' onClick={() => { refreshProposals().catch(e => append({ ok: false, signer: 'Safe', text: e.message, details: errorDetails(e) })); refreshBalances(safe.address) }}>refresh</button>
             </span>
           </div>
           {tab === 'queue' && queue.length === 0 && <p className='muted'>Nothing waiting. {Number(held) > 0 ? 'Start a new transfer as one of the signers.' : 'Fund the Safe, then start a new transfer as one of the signers.'}{history.length > 0 && <> <button className='link' onClick={() => setTab('history')}>See the history</button>.</>}</p>}
@@ -867,7 +874,7 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
             </ul>
             <label className='field compact'>
               <span className='eyebrow'>Or any other recipient</span>
-              <span className='input'><input placeholder='0x…' value={transfer.custom} onChange={ev => { const v = ev.target.value.trim(); setTransfer(t => ({ ...t, custom: ev.target.value, ...(isAddress(v) ? { to: v, toLabel: null } : {}) })) }} /></span>
+              <span className='input'><input placeholder='0x…' value={transfer.custom} onChange={ev => { const v = ev.target.value.trim(); setTransfer(t => ({ ...t, custom: ev.target.value, to: isAddress(v) ? v : null, toLabel: null })) }} /></span>
             </label>
             <div className='setup-row'>
               <span className='eyebrow'>Initiator, signs first</span>

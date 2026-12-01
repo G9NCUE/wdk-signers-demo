@@ -6,8 +6,8 @@ import { nodePolyfills } from 'vite-plugin-node-polyfills'
 // Same recipe as tetherto/wdk-playground/web-integration-vite: the WDK packages reach for Buffer,
 // process and a few Node modules, the Ledger kits and sodium are pre-bundled so their ESM builds
 // resolve, and sodium takes its JavaScript build in the browser.
-// One addition: the signer packages are linked from sibling folders (file:), so the shims the
-// polyfill plugin injects into their own dependency trees are pinned to absolute paths.
+// One addition: the shims the polyfill plugin injects are pinned to absolute paths, so a signer package
+// linked from a sibling folder while working on it (npm link) still finds them.
 // /api goes to the local signer service, which holds the API keys.
 const shim = (name) => fileURLToPath(new URL(`./node_modules/vite-plugin-node-polyfills/shims/${name}/dist/index.js`, import.meta.url))
 
@@ -42,8 +42,7 @@ export default defineConfig({
       '@ledgerhq/device-signer-kit-ethereum',
       '@ledgerhq/signer-utils',
       'rxjs'
-    ],
-    rolldownOptions: { define: { global: 'globalThis' } }
+    ]
   },
   server: {
     proxy: { '/api': 'http://127.0.0.1:8787' }
