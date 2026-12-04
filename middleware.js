@@ -4,8 +4,9 @@
 import { next } from '@vercel/functions'
 import { LOGIN_PATH, allowed, issue, matches, sessionCookie } from './server/gate.js'
 
-// what the passcode page itself needs: the fonts and the logo, nothing that carries the app
-const OPEN = [/^\/assets\/fonts\//, /^\/assets\/wdk-logo\.svg$/, /^\/favicon\.ico$/]
+// what the passcode page itself needs: the fonts, the logo and the icons (which the Vercel dashboard
+// reads too), nothing that carries the app
+const OPEN = [/^\/assets\/fonts\//, /^\/assets\/wdk-logo\.svg$/, /^\/favicon\.(ico|svg)$/, /^\/apple-touch-icon\.png$/]
 
 export default async function middleware (request) {
   const passcode = process.env.DEMO_PASSCODE
@@ -40,7 +41,9 @@ function page (back, error, status) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<link rel="icon" type="image/svg+xml" href="/assets/wdk-logo.svg">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>WDK signers demo</title>
 <style>
 @font-face { font-family: "Inter"; font-weight: 400 700; font-display: swap; src: url("/assets/fonts/Inter-latin.woff2") format("woff2"); }

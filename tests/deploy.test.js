@@ -47,6 +47,9 @@ test('the middleware lets everything through without DEMO_PASSCODE, and only the
     assert.equal(api.status, 401)
     assert.deepEqual(await api.json(), { error: 'passcode required' })
     assert.ok(passes(await at('/assets/fonts/Inter-latin.woff2')), 'the passcode page needs its fonts')
+    const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]* href="([^"]+)"/g)].map(m => m[1])
+    assert.deepEqual(icons, ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png'])
+    for (const icon of icons) assert.ok(passes(await at(icon)), `${icon} is served without the passcode`)
 
     const login = (passcode, next) => at(LOGIN_PATH, { method: 'POST', body: new URLSearchParams({ passcode, next }) })
     const wrong = await login('guess', '/')
