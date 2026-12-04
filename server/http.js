@@ -36,3 +36,10 @@ function hostOf (origin) {
 
 // a provider's reason for being unavailable, without the local paths a readFileSync error carries
 export const publicReason = (reason) => (reason ? reason.replace(/'?\/[^\s']+\/[^\s']*'?/g, 'a local file') : reason)
+
+// what a failed operation says. An SDK can hide the real failure in a generic one: Openfort answers
+// "Something went wrong. Please contact support" to a malformed wallet secret, the reason is its cause
+export function failure (e) {
+  const cause = e.cause?.message?.trim().split('\n')[0]
+  return cause && !e.message.includes(cause) ? `${e.message} (${cause})` : e.message
+}

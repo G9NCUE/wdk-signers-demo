@@ -2,7 +2,10 @@
 // forwarded to the right root, errors that say what they are, no local path in a reason.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { generateKeyPairSync } from 'node:crypto'
+import Openfort from '@openfort/openfort-node'
 import { HDNodeWallet } from 'ethers'
+import { OpenfortSignerEvm } from 'wdk-signer-openfort-evm'
 import { InvalidSignerError } from '@tetherto/wdk-wallet'
 import { SeedSignerEvm } from '@tetherto/wdk-wallet-evm/signers'
 import RemoteSignerEvm from '../src/signers/remote-signer-evm.js'
@@ -13,12 +16,18 @@ const A = 'test test test test test test test test test test test junk'
 const B = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 const first = (m) => HDNodeWallet.fromPhrase(m, undefined, "m/44'/60'/0'/0/0").address
 
+// the real SDK with half a wallet secret: it fails on the key, before any request
+const secret = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
+const { backend } = new Openfort('sk_test_00000000-0000-0000-0000-000000000000', { walletSecret: secret.slice(0, 136), basePath: 'http://127.0.0.1:1' }).accounts.evm
+const truncated = new OpenfortSignerEvm({ backend: { get: async () => ({ address: first(A) }), sign: (o) => backend.sign(o) }, accountId: 'acc_00000000-0000-0000-0000-000000000000' })
+
 let service
 before(async () => {
   // one provider whose Sepolia and Arbitrum roots are different keys, as Dfns' wallets per network are
   service = await startService(registryOf([
     { id: 'two', label: 'Two', kind: 'per network', root: new SeedSignerEvm(A), roots: { sepolia: new SeedSignerEvm(A), arbitrum: new SeedSignerEvm(B) }, networks: ['sepolia', 'arbitrum'] },
-    { id: 'down', label: 'Down', kind: 'unconfigured', root: null, available: false, reason: "ENOENT: no such file or directory, open '/Users/someone/wdk-signers-demo/fireblocks_secret.key'" }
+    { id: 'down', label: 'Down', kind: 'unconfigured', root: null, available: false, reason: "ENOENT: no such file or directory, open '/Users/someone/wdk-signers-demo/fireblocks_secret.key'" },
+    { id: 'openfort', label: 'Openfort', kind: 'truncated wallet secret', root: truncated, networks: ['sepolia'] }
   ]))
 })
 after(() => service.close())
@@ -61,4 +70,10 @@ test('an unavailable provider gives its reason without the local path, and a ser
   assert.equal(publicReason(null), null)
   const gone = new RemoteSignerEvm({ id: 'two', path: null, isDerivable: false, baseUrl: 'http://127.0.0.1:1/api' })
   await assert.rejects(gone.getAddress(), /two: the signer service is unreachable .*npm run service/)
+})
+
+test('a generic SDK error says its cause: a malformed Openfort wallet secret is named, not "contact support" alone', async () => {
+  const signer = new RemoteSignerEvm({ id: 'openfort', path: null, isDerivable: false, baseUrl: service.baseUrl })
+  assert.equal(await signer.getAddress(), first(A), 'the address needs no wallet secret')
+  await assert.rejects(signer.sign('hello'), (e) => e instanceof InvalidSignerError && /Invalid wallet secret format/.test(e.message))
 })

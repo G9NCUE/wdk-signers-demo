@@ -8,7 +8,7 @@ import { Hono } from 'hono'
 import { history } from './history.js'
 import { createSafeRoutes } from './safe.js'
 import { allowed } from './gate.js'
-import { BadRequest, json, publicReason, readJson, sameOrigin } from './http.js'
+import { BadRequest, failure, json, publicReason, readJson, sameOrigin } from './http.js'
 import SafeFileStore from './safe/store.js'
 
 export function createApp (registry, { log = console.error, safeDir = null, safeStore = null, passcode = null, localOrigins = true } = {}) {
@@ -53,8 +53,9 @@ export function createApp (registry, { log = console.error, safeDir = null, safe
       const result = await run(entry, network, signer, c.req.param('op'), body)
       return json(c, result)
     } catch (e) {
-      log(`[${entry.id}] ${c.req.param('op')}: ${e.message}`)
-      return c.json({ error: e.message }, 500)
+      const error = failure(e)
+      log(`[${entry.id}] ${c.req.param('op')}: ${error}`)
+      return c.json({ error }, 500)
     }
   })
 
