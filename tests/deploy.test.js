@@ -102,11 +102,12 @@ test('a derived path is served by an instance that never saw the derive call', a
   assert.match((await res.json()).error, /not an Ethereum path/)
 })
 
-// @vercel/blob's get and put over one in-memory document, with its ETag rules; each put yields
+// @vercel/blob's get and put over one in-memory document, with its ETag rules: past 1 KB the CDN
+// compresses what get reads and marks the ETag weak, put only matches the strong one. Each put yields
 // first, so writers that read the same version really race
 function memoryBlob () {
   const blob = { doc: null, version: 0, writes: 0, conflicts: 0 }
-  blob.get = async () => (blob.doc === null ? null : { statusCode: 200, stream: new Response(blob.doc).body, blob: { etag: `"${blob.version}"` } })
+  blob.get = async () => (blob.doc === null ? null : { statusCode: 200, stream: new Response(blob.doc).body, blob: { etag: `${blob.doc.length > 1024 ? 'W/' : ''}"${blob.version}"` } })
   blob.put = async (pathname, body, options) => {
     await new Promise(resolve => setImmediate(resolve))
     if (options.ifMatch && options.ifMatch !== `"${blob.version}"`) { blob.conflicts++; throw new BlobPreconditionFailedError() }
@@ -146,6 +147,16 @@ test('the Blob store keeps every confirmation when owners confirm at the same ti
   const both = await new SafeBlobStore('safe/x.json', { blob: other }).read()
   assert.deepEqual(Object.keys(both.proposals).sort(), [...ids].sort())
   assert.equal(other.conflicts, 1)
+})
+
+test('a document large enough to be compressed, so read with a weak ETag, is still written at the first attempt', async () => {
+  const blob = memoryBlob()
+  const store = new SafeBlobStore('safe/z.json', { blob })
+  await store.set('0x01', { note: 'x'.repeat(2000) })
+  assert.match((await blob.get()).blob.etag, /^W\//)
+  await store.set('0x02', { note: 'second' })
+  assert.deepEqual(Object.keys((await store.read()).proposals), ['0x01', '0x02'])
+  assert.equal(blob.conflicts, 0)
 })
 
 test('a Blob store that cannot win after five attempts says so instead of dropping the write', async () => {

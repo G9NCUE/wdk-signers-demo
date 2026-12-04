@@ -18,7 +18,9 @@ export default class SafeBlobStore {
     const result = await this._blob.get(this.pathname, { access: 'private', useCache: false })
     if (!result || result.statusCode !== 200) return { data: structuredClone(EMPTY), etag: null }
     const text = await new Response(result.stream).text()
-    return { data: { ...structuredClone(EMPTY), ...parse(text) }, etag: result.blob.etag }
+    // past about 1 KB the CDN compresses the answer and marks its ETag weak, W/"…", which a conditional
+    // write never matches; the value inside is the stored document's own ETag
+    return { data: { ...structuredClone(EMPTY), ...parse(text) }, etag: result.blob.etag.replace(/^W\//, '') }
   }
 
   async read () {
