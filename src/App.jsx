@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BROWSER_SIGNERS, loadRemoteSigners } from './signers/catalog.js'
+import { custodyOf, snippetOf } from './signers/custody.js'
 import { ACTIONS, balanceOf, createWallet, loadAccounts, loadHistory, parseEther, parseUnits, shortAddress, shortBalance, tokenBalancesOf } from './lib/wallet.js'
 import { recipients, remember } from './lib/recipients.js'
 import { DEFAULT_NETWORK, DEFAULT_TESTNET, NETWORKS, networkOf, networksFor } from './lib/networks.js'
@@ -11,12 +12,13 @@ import Multisig from './pages/Multisig.jsx'
 const TESTNET_KEY = 'wdk-signers-demo.testnet'
 function storedTestnet () { try { return localStorage.getItem(TESTNET_KEY) === '1' } catch { return false } }
 
-// the two pages, as tabs in the top bar; the hash keeps the page across reloads
+// the two pages, as tabs in the top bar; the hash keeps the page across reloads. The Multisig page
+// is the advanced one: its tab is quieter and says so
 const PAGES = [
-  { id: 'wallet', hash: '#wallet', label: 'WDK Signers', subtitle: (net, count) => <>One <code>WalletManagerEvm</code>, one <code>ISigner</code> at a time. {COUNT[count] ?? count} signers behind the same contract, on {net.label}.</> },
-  { id: 'multisig', hash: '#multisig', label: 'WDK Multisig', subtitle: (net) => <>A Safe 2-of-3 whose owners are signers of the catalogue. Proposed, approved and executed through <code>ISigner</code>, on {net.label}.</> }
+  { id: 'wallet', hash: '#wallet', label: 'WDK Signers', short: 'Signers', subtitle: (net, count) => <>One wallet, {(COUNT[count] ?? String(count)).toLowerCase()} ways to hold the key, no app code changes. On {net.label}.</> },
+  { id: 'multisig', hash: '#multisig', label: 'WDK Multisig', short: 'Multisig', advanced: true, subtitle: (net) => <>A Safe 2-of-3 whose owners are signers of the catalogue. Proposed, approved and executed through <code>ISigner</code>, on {net.label}.</> }
 ]
-// the number of signers in the picker, in words for the subtitle
+// the number of signers on offer, in words for the headline
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 const pageFromHash = () => PAGES.find(p => p.hash === window.location.hash)?.id ?? 'wallet'
 
@@ -41,7 +43,6 @@ export default function App () {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(null)
   const [log, setLog] = useState([])
-  const [sheet, setSheet] = useState(false)
   const [showSecret, setShowSecret] = useState(false)
   const [devOpen, setDevOpen] = useState(true)
   const [expanded, setExpanded] = useState(() => new Set())
@@ -74,7 +75,7 @@ export default function App () {
 
   // Escape closes whichever sheet is open
   useEffect(() => {
-    const onKey = (ev) => { if (ev.key === 'Escape') { setSheet(false); setNetSheet(false); setSend(null) } }
+    const onKey = (ev) => { if (ev.key === 'Escape') { setNetSheet(false); setSend(null) } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -100,7 +101,6 @@ export default function App () {
   // switching signer disposes the previous wallet and rebuilds accounts and balances
   const select = useCallback(async (entry, network = net) => {
     if (!entry.available) return
-    setSheet(false)
     setNetSheet(false)
     setSend(null) // its recipients and asset belong to the previous signer and network
     const gen = ++generation.current
@@ -204,6 +204,17 @@ export default function App () {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1200) } catch {}
   }, [])
 
+  // on a narrow screen the signers are a strip to swipe: the chosen one is brought into view,
+  // by scrolling the strip itself so the page does not move
+  const railRef = useRef(null)
+  useEffect(() => {
+    const strip = railRef.current
+    const card = strip?.querySelector('.signer.active')
+    if (!card || strip.scrollWidth <= strip.clientWidth) return
+    const box = card.getBoundingClientRect()
+    strip.scrollTo({ left: strip.scrollLeft + box.left - strip.getBoundingClientRect().left - (strip.clientWidth - box.width) / 2, behavior: 'smooth' })
+  }, [selected?.id])
+
   const account = accounts[current]
   const balance = shortBalance(account?.balance)
 
@@ -251,7 +262,13 @@ export default function App () {
               <p className='subtitle'>{PAGES.find(p => p.id === view).subtitle(net, signers.length)}</p>
             </div>
             <ul className='nav' role='tablist' aria-label='Pages'>
-              {PAGES.map(p => <li key={p.id}><a href={p.hash} role='tab' aria-selected={view === p.id} aria-current={view === p.id ? 'page' : undefined}>{p.label}</a></li>)}
+              {PAGES.map(p => (
+                <li key={p.id}>
+                  <a href={p.hash} className={p.advanced ? 'quiet' : ''} role='tab' aria-selected={view === p.id} aria-current={view === p.id ? 'page' : undefined}>
+                    <span><span className='wdk'>WDK </span>{p.short}</span>{p.advanced && <small>advanced</small>}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
           <div className='topbar-right'>
@@ -271,8 +288,41 @@ export default function App () {
         </div>
       </header>
 
-      <div className={`stage ${devOpen ? '' : 'solo'} ${view === 'multisig' ? 'wide' : ''}`}>
+      <div className={`stage ${devOpen ? '' : 'solo'} ${view === 'multisig' ? 'wide' : 'wallet'}`}>
         {view === 'multisig' && <Multisig signers={signers} net={net} append={append} serviceError={serviceError} devOpen={devOpen} />}
+        {view === 'wallet' && (
+          <>
+            <section className='intro'>
+              <h2>One wallet.{' '}<br />{COUNT[signers.length] ?? signers.length} ways to hold the key.</h2>
+              <p>Choose who holds the key. The wallet, its balances and the app code stay the same.</p>
+            </section>
+
+            {/* the signers beside the phone: switching one is the demo, so it is never behind a menu */}
+            <section className='rail' aria-label='Signers'>
+              <h4 className='eyebrow'>Who holds the key</h4>
+              <ul className='signers' ref={railRef}>
+                {signers.map(s => {
+                  const custody = custodyOf(s)
+                  const here = s.available && s.networks?.includes(net.id)
+                  return (
+                    <li key={s.id}>
+                      <button className={`signer ${selected?.id === s.id ? 'active' : ''} ${here ? '' : 'off'}`} onClick={() => select(s)} disabled={!here} aria-pressed={selected?.id === s.id} title={s.kind}>
+                        <span className='label'>{s.label}</span>
+                        <span className={`where ${s.key}`} title={s.where === 'service' ? 'signs through the signer service' : 'signs in the browser'}>{s.key}</span>
+                        <span className='model'>{custody.model}</span>
+                        <span className='kind'>{custody.lives}</span>
+                        {!s.available && <span className='reason'>{s.reason}</span>}
+                        {s.available && !s.networks?.includes(net.id) && <span className='reason'>not configured for {net.label}, switch to {s.networks.map(id => NETWORKS[id].label).join(' or ')}</span>}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {serviceError && <p className='warn'>Signer service unreachable: {serviceError}. Run <code>npm run service</code>.</p>}
+            </section>
+
+          </>
+        )}
         {view === 'wallet' && <div className='phone' aria-label='Phone mock'>
           <span className='side mute' aria-hidden='true' />
           <span className='side vol-up' aria-hidden='true' />
@@ -290,11 +340,11 @@ export default function App () {
             </div>
 
             <div className='phone-top'>
-              <button className='chip' onClick={() => setSheet(true)} aria-haspopup='dialog'>
+              <span className='chip'>
                 <span className={`state-dot ${phase}`} />
                 {selected ? selected.label : 'Choose a signer'}
-                <span className='chev' aria-hidden='true' />
-              </button>
+                {selected && <span className='model'>{custodyOf(selected).model}</span>}
+              </span>
               <button className='icon' title='refresh balances' disabled={phase !== 'ready'} onClick={() => refreshBalances(accounts)}>↻</button>
             </div>
 
@@ -397,28 +447,6 @@ export default function App () {
               )}
             </section>
 
-            {sheet && (
-              <div className='sheet-backdrop' onClick={() => setSheet(false)}>
-                <div className='sheet' role='dialog' aria-label='Choose a signer' onClick={ev => ev.stopPropagation()}>
-                  <div className='grip' />
-                  <h4 className='eyebrow'>Signers</h4>
-                  <ul className='signers'>
-                    {signers.map(s => (
-                      <li key={s.id}>
-                        <button className={`signer ${selected?.id === s.id ? 'active' : ''} ${s.available && s.networks?.includes(net.id) ? '' : 'off'}`} onClick={() => select(s)} disabled={!s.available || !s.networks?.includes(net.id)}>
-                          <span className='label'>{s.label}</span>
-                          <span className={`where ${s.key}`} title={s.where === 'service' ? 'signs through the local service' : 'signs in the browser'}>{s.key}</span>
-                          <span className='kind'>{s.kind}</span>
-                          {!s.available && <span className='reason'>{s.reason}</span>}
-                          {s.available && !s.networks?.includes(net.id) && <span className='reason'>not configured for {net.label}, switch to {s.networks.map(id => NETWORKS[id].label).join(' or ')}</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  {serviceError && <p className='warn'>Signer service unreachable: {serviceError}. Run <code>npm run service</code>.</p>}
-                </div>
-              </div>
-            )}
             {netSheet && (
               <div className='sheet-backdrop' onClick={() => setNetSheet(false)}>
                 <div className='sheet' role='dialog' aria-label='Choose a network' onClick={ev => ev.stopPropagation()}>
@@ -503,10 +531,25 @@ export default function App () {
           </div>
         </div>}
 
-        {devOpen && (
+        {/* beside the phone: the code behind the wallet on the Signers page, then the developer log */}
+        {(devOpen || view === 'wallet') && (
           <aside className='dev'>
+            {view === 'wallet' && selected && (() => {
+              const { setup, app } = snippetOf(selected)
+              return (
+                <section className='snippet' aria-label='The code behind this wallet'>
+                  <h4 className='eyebrow'>The code behind it</h4>
+                  <pre>
+                    {setup.map(l => <span key={l.text} className={`line ${l.changes ? 'changes' : ''}`}>{l.text}</span>)}
+                    <span className='line gap' />
+                    {app.map(l => <span key={l} className='line same'>{l}</span>)}
+                  </pre>
+                  <p><b>The highlighted line</b> is where {selected.label} is chosen. The calls the app makes below it are identical for every signer.</p>
+                </section>
+              )
+            })()}
             <div id='dev-top' />
-            <Log log={log} expanded={expanded} toggle={toggle} setExpanded={setExpanded} clear={() => { setLog([]); setExpanded(new Set()) }} />
+            {devOpen && <Log log={log} expanded={expanded} toggle={toggle} setExpanded={setExpanded} clear={() => { setLog([]); setExpanded(new Set()) }} />}
           </aside>
         )}
       </div>

@@ -1,4 +1,4 @@
-// The phone in a real Chrome: pick a signer, see the accounts, balances and history, sign a message,
+// The phone in a real Chrome: pick a signer among the cards beside it, see the accounts, balances and history, sign a message,
 // sign a populated transaction, read the log. Nothing is broadcast. Needs `npm run dev` up and the
 // Chrome that Playwright drives through its `chrome` channel. Skips cleanly when either is missing.
 // Run: npm run test:browser
@@ -25,29 +25,33 @@ after(async () => { await browser?.close() })
 
 const guard = (t) => { if (skip) { t.skip(skip); return true } return false }
 
-test('the picker lists the browser signers, then the ones the service offers, with their custody badge', async (t) => {
+test('the cards beside the phone list the browser signers, then the ones the service offers, with their custody badge', async (t) => {
   if (guard(t)) return
   await page.goto(URL)
-  await page.waitForSelector('.chip')
+  await page.waitForSelector('.rail .signer')
+  assert.match(await page.$eval('.intro h2', h => h.textContent), /^One wallet\. \w+ ways to hold the key\.$/)
   // the suite runs on the testnet; the default is mainnet, behind the toggle
   if (!(await page.$eval('.testnet-toggle input', i => i.checked))) await page.click('.testnet-toggle')
   await page.waitForFunction(() => document.querySelector('.tile .status-pill')?.textContent === 'Sepolia')
-  await page.click('.chip')
-  await page.waitForSelector('.sheet')
-  const rows = await page.$$eval('.signer', els => els.map(b => [b.querySelector('.label').textContent, b.querySelector('.where').textContent, !b.disabled]))
+  const rows = await page.$$eval('.rail .signer', els => els.map(b => [b.querySelector('.label').textContent, b.querySelector('.where').textContent, !b.disabled]))
   // the service may hide providers (HIDDEN_SIGNERS), so its own list says which remote ones to expect
   const remote = await page.evaluate(() => fetch('/api/signers').then(r => r.json()).then(l => l.map(s => s.label)))
   assert.deepEqual(rows.map(r => r[0]), ['Seed phrase', 'Ledger', 'MetaMask', ...remote])
   assert.deepEqual(rows.map(r => r[1]), ['local', 'hardware', 'extension', ...remote.map(() => 'remote')])
   assert.equal(rows[0][2], true, 'the seed signer is always available')
+  // the code behind the wallet names the chosen signer on its highlighted line, and only there
+  assert.match(await page.$eval('.snippet .line.changes', l => l.textContent), /new SeedSignerEvm\(/)
+  assert.equal(await page.$$eval('.snippet .line.changes', l => l.length), 1)
 })
 
 test(`${SIGNER}: accounts, balances and history load on the phone`, async (t) => {
   if (guard(t)) return
-  const row = await page.$(`.signer:has-text("${SIGNER}")`)
+  const row = await page.$(`.rail .signer:has-text("${SIGNER}")`)
   if (await row.isDisabled()) return t.skip(`${SIGNER} is unavailable: ${await row.$eval('.reason', e => e.textContent)}`)
   await row.click()
   await page.waitForSelector('.state-dot.ready', { timeout: 60000 })
+  assert.equal(await page.$eval('.rail .signer.active .label', l => l.textContent), SIGNER)
+  assert.doesNotMatch(await page.$eval('.snippet .line.changes', l => l.textContent), /SeedSignerEvm/, 'the highlighted line follows the signer')
   await page.waitForFunction(() => /ETH/.test(document.querySelector('.tile-value')?.textContent || ''), null, { timeout: 30000 })
   const address = await page.$eval('.tile .addr code', c => c.getAttribute('title'))
   assert.match(address, /^0x[0-9a-fA-F]{40}$/)
@@ -101,8 +105,7 @@ test(`${SIGNER}: the send sheet lists the other demo accounts, then is cancelled
 test('the testnet toggle off puts the seed signer on Arbitrum with USDT0 balances and a gasless USDT0 send', async (t) => {
   if (guard(t)) return
   // the seed signer is on every network; the default browser signer may not be
-  await page.click('.chip'); await page.waitForSelector('.sheet')
-  await page.click('.sheet .signer:has-text("Seed phrase")')
+  await page.click('.rail .signer:has-text("Seed phrase")')
   await page.waitForSelector('.state-dot.ready', { timeout: 60000 })
   await page.click('.tile .status-pill')
   await page.waitForSelector('.sheet')

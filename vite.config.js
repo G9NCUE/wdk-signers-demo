@@ -45,6 +45,7 @@ export default defineConfig({
     ]
   },
   server: {
-    proxy: { '/api': 'http://127.0.0.1:8787' }
+    // the service's port, 8787 unless SIGNER_SERVICE_PORT moves both (another tool on 8787, say)
+    proxy: { '/api': `http://127.0.0.1:${process.env.SIGNER_SERVICE_PORT || 8787}` }
   }
 })

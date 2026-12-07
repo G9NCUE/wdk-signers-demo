@@ -2,13 +2,13 @@
 
 One wallet, seven ways to hold the key. A Vite app on the [Tether WDK](https://github.com/tetherto/wdk-wallet-evm)
 where a single `WalletManagerEvm` runs on one `ISigner` at a time: a seed phrase, a Ledger, MetaMask,
-Turnkey, Dfns, Openfort or Fireblocks. Pick a signer, the phone shows its accounts, balances and
+Turnkey, Dfns, Openfort or Fireblocks. Pick a signer among the cards beside the phone (each says in plain words who holds the key), the phone shows its accounts, balances and
 history on Arbitrum One (or Sepolia behind the testnet toggle); sign a message, sign a transaction offline, or send ETH or USDT0
-(gasless, the fee paid in USDT0) to another account the demo controls. A developer panel keeps every call with the bytes behind it. A second page, **WDK
+(gasless, the fee paid in USDT0) to another account the demo controls. Next to the phone, the code behind the wallet highlights the one line where the signer is chosen; a developer panel keeps every call with the bytes behind it. On a small screen the phone mock drops its frame and the signers become a strip to swipe. A second page, **WDK
 Multisig**, puts the same signers behind a Safe 2-of-3 and shows a transaction proposed, approved and
 executed by three different owners.
 
-![The demo: the phone on the seed signer, the log open beside it](docs/demo.png)
+![The demo: the signer cards, the phone on the seed signer, the code behind it and the log](docs/demo.png)
 
 ## Signers
 
@@ -108,7 +108,8 @@ the WDK indexer has no native-coin history.
 
 ```
 src/
-  App.jsx                        the two tabs, the phone, the picker and send sheets
+  App.jsx                        the two tabs, the headline, the signer cards, the phone, the code behind it, the send sheet
+  signers/custody.js             each signer in plain words: custody model, where the key lives, its line of code
   pages/Multisig.jsx             the Safe page: configuration, owners, flow, proposals, sheets
   components/Log.jsx             the developer log, shared by both pages
   signers/catalog.js             the seven signers, browser ones built in place

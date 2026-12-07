@@ -440,3 +440,91 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .check { grid-template-columns: 18px 1fr auto; }
   .check .addr-cell { grid-column: 2 / -1; justify-content: flex-start; }
 }
+
+/* ---- The Signers page: headline, the signers beside the phone, the code behind it -------------- */
+.stage.wallet { grid-template-columns: 340px 440px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "intro phone dev" "rail phone dev"; row-gap: 22px; }
+.stage.wallet.solo { grid-template-columns: 340px 440px minmax(0, 400px); justify-content: center; }
+.stage.wallet > .intro { grid-area: intro; }
+.stage.wallet > .rail { grid-area: rail; }
+.stage.wallet > .phone { grid-area: phone; }
+.stage.wallet > .dev { grid-area: dev; }
+
+.intro h2 { font-family: var(--font-display); font-size: 30px; line-height: 36px; letter-spacing: -0.2px; }
+.intro p { margin: 10px 0 0; color: var(--secondary); font-size: 15px; line-height: 22px; }
+
+.rail { min-width: 0; }
+.rail .signers { margin-top: 10px; gap: 8px; }
+.rail .signer { padding: 11px 12px; transition: border-color .15s, background .15s; }
+.rail .signer .label { font-size: 15px; }
+.rail .signer .model { grid-column: 1 / -1; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--secondary); }
+.rail .signer .kind { grid-column: 1 / -1; display: none; margin-top: 2px; font-size: 12.5px; line-height: 17px; }
+.rail .signer.active { background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.rail .signer.active .model { color: var(--accent); }
+.rail .signer.active .kind { display: block; color: var(--ink); }
+.rail .warn { font-size: 12.5px; }
+
+/* the signer's name in the phone: a label now, the choice is made beside it */
+.chip { min-width: 0; }
+.chip:hover { border-color: var(--line); background: var(--card); }
+.chip .model { padding-left: 8px; border-left: 1px solid var(--line); color: var(--secondary); font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.snippet { min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--card); }
+.snippet pre { margin: 10px 0 0; padding: 10px 0; border: 1px solid var(--line-subtle); border-radius: var(--radius-control); background: var(--bg); font: 500 12.5px/20px var(--font-mono); }
+.snippet .line { display: block; padding: 1px 12px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet .line.gap { height: 10px; }
+.snippet .line.same { color: var(--secondary); }
+.snippet .line.changes { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent); animation: flash .6s ease-out; }
+@keyframes flash { from { background: color-mix(in srgb, var(--accent) 50%, transparent); } }
+.snippet p { margin: 10px 0 0; color: var(--secondary); font-size: 13px; line-height: 19px; }
+.snippet p b { color: var(--accent); font-weight: 600; }
+
+/* the advanced page keeps its tab, in a lower voice */
+.nav a span { display: inline; height: auto; padding: 0; font: inherit; letter-spacing: inherit; color: inherit; }
+.nav a.quiet { gap: 7px; color: var(--secondary); font-weight: 500; }
+.nav a.quiet:hover, .nav a.quiet[aria-current] { color: var(--ink); }
+.nav a small { padding: 1px 6px; border: 1px solid var(--line-subtle); border-radius: 9px; font: 600 9.5px/13px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* the code and the log leave the row first, side by side under the phone; then one column */
+@media (max-width: 1280px) {
+  .stage.wallet, .stage.wallet.solo { grid-template-columns: 340px minmax(0, 440px); justify-content: center; grid-template-areas: "intro phone" "rail phone" "dev dev"; }
+  .stage.wallet:not(.solo) > .dev { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+}
+@media (max-width: 860px) {
+  .stage.wallet, .stage.wallet.solo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "intro" "rail" "phone" "dev"; row-gap: 18px; padding-top: 20px; }
+  .stage.wallet:not(.solo) > .dev { display: flex; gap: 18px; align-items: stretch; }
+  .intro h2 { font-size: 26px; line-height: 31px; }
+  .intro h2 br { display: none; }
+  /* the signers become a strip to swipe, each card whole */
+  .rail .signers { flex-direction: row; gap: 8px; margin-left: -16px; margin-right: -16px; padding: 2px 16px 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .rail .signers::-webkit-scrollbar { display: none; }
+  .rail .signers li { flex: 0 0 min(78%, 300px); scroll-snap-align: center; display: flex; }
+  .rail .signer { align-content: start; }
+  .rail .signer .kind { display: block; }
+  .log .row { grid-template-columns: 12px auto minmax(0, 1fr); }
+  .log .row .what { grid-column: 2 / -1; }
+}
+
+/* ---- A real phone: the mock loses its frame, the wallet is the page ------------------------------ */
+@media (max-width: 640px) {
+  .topbar-inner { height: auto; min-height: 56px; padding-top: 8px; padding-bottom: 8px; gap: 8px; }
+  .topbar-left { gap: 10px; }
+  .brand { width: 66px; height: 24px; }
+  .nav { gap: 2px; }
+  .nav a { height: 36px; padding: 8px; font-size: 13px; letter-spacing: 0.2px; }
+  .nav .wdk, .nav a small { display: none; }
+  .view-toggle, .gh-link { display: none; }
+  .testnet-toggle { padding: 0 9px 0 7px; gap: 7px; font-size: 12px; }
+
+  .phone { max-width: none; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .phone::before, .phone .side, .island, .statusbar, .home { display: none; }
+  .screen { height: auto; overflow: visible; padding: 0 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: none; }
+  .history ul { overflow: visible; }
+  .action { height: 44px; }
+  .pill { padding: 10px 6px; }
+  .mini { height: 28px; line-height: 26px; }
+  .sheet-backdrop { position: fixed; z-index: 20; border-radius: 0; }
+  .sheet { max-height: 86dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .snippet, .log { padding: 12px; }
+  .snippet pre { font-size: 12px; }
+  .log-tools { gap: 8px; }
+}
