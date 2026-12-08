@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BROWSER_SIGNERS, loadRemoteSigners } from './signers/catalog.js'
 import { custodyOf, snippetOf } from './signers/custody.js'
+import { checkSigner, knownHealth } from './signers/health.js'
 import { ACTIONS, balanceOf, createWallet, loadAccounts, loadHistory, parseEther, parseUnits, shortAddress, shortBalance, tokenBalancesOf } from './lib/wallet.js'
 import { recipients, remember } from './lib/recipients.js'
 import { DEFAULT_NETWORK, DEFAULT_TESTNET, NETWORKS, networkOf, networksFor } from './lib/networks.js'
@@ -20,6 +21,8 @@ const PAGES = [
 ]
 // the number of signers on offer, in words for the headline
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+// what the dot on a signer's card says
+const HEALTH = { ready: 'ready to sign', checking: 'checking…', failing: 'not responding', asks: 'asks for approval when selected' }
 const pageFromHash = () => PAGES.find(p => p.hash === window.location.hash)?.id ?? 'wallet'
 
 
@@ -54,12 +57,15 @@ export default function App () {
   const [networkId, setNetworkId] = useState(() => (storedTestnet() ? DEFAULT_TESTNET : DEFAULT_NETWORK))
   const [netSheet, setNetSheet] = useState(false)
   const [view, setView] = useState(pageFromHash)
+  const [health, setHealth] = useState({}) // signer id -> { state: checking | ready | failing, reason }
+  const [switched, setSwitched] = useState(null) // the signer just switched to, shown a few seconds
   const net = networkOf(networkId)
   const walletRef = useRef(null)
   const nextId = useRef(0)
   // bumped on every signer or network switch: a refresh scheduled for an earlier selection must not
   // write its accounts back under the new signer's name (they are disposed by then)
   const generation = useRef(0)
+  const selectedId = useRef(null)
 
   useEffect(() => {
     loadRemoteSigners()
@@ -104,9 +110,12 @@ export default function App () {
     setNetSheet(false)
     setSend(null) // its recipients and asset belong to the previous signer and network
     const gen = ++generation.current
+    const from = walletRef.current ? selectedId.current : null
+    setSwitched(null)
     walletRef.current?.wallet.dispose()
     walletRef.current = null
     setSelected(entry)
+    selectedId.current = entry.id
     setAccounts([])
     setCurrent(0)
     setError(null)
@@ -122,6 +131,8 @@ export default function App () {
       setAccounts(list)
       remember(entry.id, list, network.id)
       setPhase('ready')
+      // the moment the demo is about: another party holds the key, the wallet did not change
+      if (from && from !== entry.id) setSwitched({ id: entry.id, label: entry.label, model: custodyOf(entry).model, at: Date.now() })
       append({
         ok: true,
         signer: entry.label,
@@ -203,6 +214,27 @@ export default function App () {
   const copy = useCallback(async (text) => {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1200) } catch {}
   }, [])
+
+  // the banner of a switch leaves by itself
+  useEffect(() => {
+    if (!switched) return
+    const timer = setTimeout(() => setSwitched(null), 6000)
+    return () => clearTimeout(timer)
+  }, [switched])
+
+  // before the demo: every provider behind the service signs once, its card says whether it can
+  const runChecks = useCallback((fresh = false) => {
+    for (const s of signers) {
+      if (knownHealth(s) || !s.available || !s.networks?.includes(net.id)) continue
+      setHealth(h => ({ ...h, [s.id]: { state: 'checking' } }))
+      checkSigner(s, net, { fresh }).then(verdict => setHealth(h => ({ ...h, [s.id]: verdict })))
+    }
+  }, [signers, net])
+  useEffect(() => { runChecks() }, [runChecks])
+  const healthOf = (s) => knownHealth(s) ?? health[s.id] ?? { state: 'checking' }
+  const tried = signers.filter(s => !knownHealth(s) && s.available && s.networks?.includes(net.id))
+  const checking = tried.some(s => healthOf(s).state === 'checking')
+  const failing = tried.filter(s => healthOf(s).state === 'failing')
 
   // on a narrow screen the signers are a strip to swipe: the chosen one is brought into view,
   // by scrolling the strip itself so the page does not move
@@ -299,18 +331,31 @@ export default function App () {
 
             {/* the signers beside the phone: switching one is the demo, so it is never behind a menu */}
             <section className='rail' aria-label='Signers'>
-              <h4 className='eyebrow'>Who holds the key</h4>
+              <div className='rail-head'>
+                <h4 className='eyebrow'>Who holds the key</h4>
+                {tried.length > 0 && (
+                  <button className={`recheck ${checking ? 'checking' : failing.length ? 'failing' : 'ready'}`} onClick={() => runChecks(true)} disabled={checking} title='Each provider signs one test message. Click to check again.'>
+                    {checking ? 'checking providers…' : failing.length ? `${failing.length} not responding · recheck` : 'all providers ready · recheck'}
+                  </button>
+                )}
+              </div>
               <ul className='signers' ref={railRef}>
                 {signers.map(s => {
                   const custody = custodyOf(s)
                   const here = s.available && s.networks?.includes(net.id)
+                  const state = here ? healthOf(s) : null
                   return (
                     <li key={s.id}>
                       <button className={`signer ${selected?.id === s.id ? 'active' : ''} ${here ? '' : 'off'}`} onClick={() => select(s)} disabled={!here} aria-pressed={selected?.id === s.id} title={s.kind}>
-                        <span className='label'>{s.label}</span>
+                        <span className='label'>
+                          {state && <span className={`health ${state.state}`} title={HEALTH[state.state]} role='img' aria-label={HEALTH[state.state]} />}
+                          {s.label}
+                        </span>
                         <span className={`where ${s.key}`} title={s.where === 'service' ? 'signs through the signer service' : 'signs in the browser'}>{s.key}</span>
                         <span className='model'>{custody.model}</span>
+                        {custody.for && <span className='for'><span>For</span> {custody.for}</span>}
                         <span className='kind'>{custody.lives}</span>
+                        {state?.state === 'failing' && <span className='reason'>test signature failed: {state.reason}</span>}
                         {!s.available && <span className='reason'>{s.reason}</span>}
                         {s.available && !s.networks?.includes(net.id) && <span className='reason'>not configured for {net.label}, switch to {s.networks.map(id => NETWORKS[id].label).join(' or ')}</span>}
                       </button>
@@ -346,6 +391,15 @@ export default function App () {
                 {selected && <span className='model'>{custodyOf(selected).model}</span>}
               </span>
               <button className='icon' title='refresh balances' disabled={phase !== 'ready'} onClick={() => refreshBalances(accounts)}>↻</button>
+            </div>
+
+            <div className='switched-slot' role='status'>
+              {switched && (
+                <div className='switched' key={switched.at}>
+                  <b>Now signing with {switched.label}</b>
+                  <span>{switched.model} · app code changed: <em>0 lines</em></span>
+                </div>
+              )}
             </div>
 
             <section className={`tile ${phase}`}>

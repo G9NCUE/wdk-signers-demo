@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const URL = process.env.DEMO_URL || 'http://localhost:5173/'
 const SIGNER = process.env.DEMO_SIGNER || 'Dfns'
 
-let browser, page, errors, skip
+let browser, page, errors, failed, skip
 before(async () => {
   try { await fetch(URL) } catch { skip = `dev server not reachable at ${URL}, run npm run dev`; return }
   let chromium
@@ -19,7 +19,10 @@ before(async () => {
   page = await browser.newPage({ viewport: { width: 1280, height: 1100 } })
   errors = []
   page.on('pageerror', e => errors.push('pageerror: ' + e.message))
-  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()) })
+  // a response that failed is judged by its URL below, so its console line is left out here
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()) })
+  failed = []
+  page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${new globalThis.URL(r.url()).pathname}`) })
 })
 after(async () => { await browser?.close() })
 
@@ -42,6 +45,10 @@ test('the cards beside the phone list the browser signers, then the ones the ser
   // the code behind the wallet names the chosen signer on its highlighted line, and only there
   assert.match(await page.$eval('.snippet .line.changes', l => l.textContent), /new SeedSignerEvm\(/)
   assert.equal(await page.$$eval('.snippet .line.changes', l => l.length), 1)
+  // each card says who the signer is for, and whether it is ready: the seed always is
+  assert.equal(await page.$eval('.rail .signer .for', f => f.textContent), 'For Consumer apps')
+  assert.ok(await page.$('.rail .signer:has-text("Seed phrase") .health.ready'))
+  assert.equal(await page.$('.switched'), null, 'no switch yet, no banner')
 })
 
 test(`${SIGNER}: accounts, balances and history load on the phone`, async (t) => {
@@ -51,6 +58,7 @@ test(`${SIGNER}: accounts, balances and history load on the phone`, async (t) =>
   await row.click()
   await page.waitForSelector('.state-dot.ready', { timeout: 60000 })
   assert.equal(await page.$eval('.rail .signer.active .label', l => l.textContent), SIGNER)
+  assert.match(await page.$eval('.switched', b => b.textContent), new RegExp(`Now signing with ${SIGNER}.*app code changed: 0 lines`))
   assert.doesNotMatch(await page.$eval('.snippet .line.changes', l => l.textContent), /SeedSignerEvm/, 'the highlighted line follows the signer')
   await page.waitForFunction(() => /ETH/.test(document.querySelector('.tile-value')?.textContent || ''), null, { timeout: 30000 })
   const address = await page.$eval('.tile .addr code', c => c.getAttribute('title'))
@@ -136,4 +144,8 @@ test('the testnet toggle off puts the seed signer on Arbitrum with USDT0 balance
 test('no page errors during the run', (t) => {
   if (guard(t)) return
   assert.deepEqual(errors, [])
+  // the readiness check of another provider may fail (a dead key shows as a red dot on its card);
+  // nothing else may, and nothing of the signer under test
+  const others = new RegExp(`^5\\d\\d /api/signers/(?!${SIGNER.toLowerCase()}/)`)
+  assert.deepEqual(failed.filter(f => !others.test(f)), [])
 })

@@ -528,3 +528,32 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .snippet pre { font-size: 12px; }
   .log-tools { gap: 8px; }
 }
+
+/* ---- Before and during the demo: who each signer is for, is it ready, what a switch changed ----- */
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.recheck { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--line-subtle); border-radius: 10px; background: none; color: var(--secondary); font: 500 11px/16px var(--font-sans); }
+.recheck::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.recheck.ready::before { background: var(--success); }
+.recheck.failing { color: var(--error); border-color: color-mix(in srgb, var(--error) 40%, transparent); }
+.recheck.failing::before { background: var(--error); }
+.recheck.checking::before { background: var(--warning); animation: pulse 1s infinite alternate; }
+.recheck:hover:not(:disabled) { color: var(--ink); border-color: var(--accent); }
+
+.rail .signer .label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.health { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.health.ready { background: var(--success); }
+.health.checking { background: var(--warning); animation: pulse 1s infinite alternate; }
+.health.failing { background: var(--error); }
+.health.asks { background: none; box-shadow: inset 0 0 0 1.5px var(--secondary); }
+.rail .signer .for { grid-column: 1 / -1; font-size: 12.5px; line-height: 17px; color: var(--ink); }
+.rail .signer .for span { margin-right: 4px; font: 600 10px/17px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.rail .signer.off .for { color: var(--secondary); }
+
+.switched-slot { position: absolute; z-index: 1; top: 108px; left: 16px; right: 16px; pointer-events: none; }
+.switched { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: var(--radius-control); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); box-shadow: var(--shadow-pop); animation: switched 6s ease-out forwards; }
+.switched b { font-size: 14px; line-height: 20px; }
+.switched span { font-size: 12.5px; line-height: 17px; color: var(--secondary); }
+.switched em { font-style: normal; font-weight: 600; color: var(--accent); }
+@keyframes switched { 0% { opacity: 0; transform: translateY(-8px); } 5% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 640px) { .switched-slot { top: 60px; left: 14px; right: 14px; } }
+@media (prefers-reduced-motion: reduce) { .switched { animation: none; } }
