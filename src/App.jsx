@@ -46,7 +46,6 @@ export default function App () {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(null)
   const [log, setLog] = useState([])
-  const [showSecret, setShowSecret] = useState(false)
   const [devOpen, setDevOpen] = useState(true)
   const [expanded, setExpanded] = useState(() => new Set())
   const [copied, setCopied] = useState(false)
@@ -119,7 +118,6 @@ export default function App () {
     setAccounts([])
     setCurrent(0)
     setError(null)
-    setShowSecret(false)
     setPhase('connecting')
     try {
       const signer = await entry.build(network)
@@ -474,13 +472,6 @@ export default function App () {
                 )
               })}
             </div>
-
-            {selected?.detail && (
-              <p className='secret'>
-                <button className='link' onClick={() => setShowSecret(v => !v)}>{showSecret ? 'hide' : 'show'} backup phrase</button>
-                {showSecret && <code>{selected.detail()}</code>}
-              </p>
-            )}
 
             <section className='history'>
               <div className='history-head'>

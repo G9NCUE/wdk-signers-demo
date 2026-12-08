@@ -44,8 +44,7 @@ export const BROWSER_SIGNERS = [
     available: true,
     isDerivable: true,
     can: FULL,
-    build: async () => new SeedSignerEvm(localMnemonic()),
-    detail: () => localMnemonic()
+    build: async () => new SeedSignerEvm(localMnemonic())
   },
   {
     id: 'ledger',

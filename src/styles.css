@@ -148,11 +148,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .action:disabled { opacity: .45; border-style: dashed; }
 .action:disabled .glyph { color: var(--muted); }
 
-.secret { margin: 6px 0 0; font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .link { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; }
 .link:hover { color: var(--accent-hover); text-decoration: underline; }
 .link.small { font-size: 12px; }
-.secret code { font-size: 11px; color: var(--secondary); background: var(--card); padding: 6px 8px; border-radius: var(--radius-btn); border: 1px solid var(--line-subtle); }
 
 .warn { margin: 12px 0 0; padding: 8px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--error) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--error) 40%, transparent); color: var(--error); font-size: 12.5px; line-height: 16px; }
 .hint { margin: 12px 0 0; padding: 8px 12px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--warning) 12%, var(--card)); border: 1px dashed var(--warning); color: var(--warning); font-size: 12.5px; line-height: 16px; }
