@@ -1,7 +1,9 @@
-// Is a signer safe to click in front of a room? Before a demo, each provider behind the service
-// signs one message through the same wallet path the page uses, so a dead key shows as a red dot on
-// its card instead of a failed signature on stage. A verdict is kept ten minutes per tab: a reload
-// does not spend a provider's quota again. Signers that prompt (Ledger, MetaMask) are not tried.
+// Is a signer safe to click in front of a room? When the page loads, each provider behind the
+// service resolves its account through the same wallet path the page uses: that proves its
+// credentials without spending a signature, which some providers count against a quota. On demand
+// (the button above the cards) each one also signs a test message, which is the full proof. A dead
+// provider shows as a red dot on its card instead of a failure on stage. A verdict is kept ten
+// minutes per tab. Signers that prompt (Ledger, MetaMask) are not tried.
 import { ACTIONS, createWallet, loadAccounts } from '../lib/wallet.js'
 
 const KEY = 'wdk-signers-demo.health'
@@ -10,33 +12,34 @@ const TTL = 10 * 60 * 1000
 function stored () { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? {} } catch { return {} } }
 function store (key, verdict) { try { sessionStorage.setItem(KEY, JSON.stringify({ ...stored(), [key]: verdict })) } catch {} }
 
-// 'ready' for the seed, 'asks' for a signer that prompts, null for one that is to be tried
+// 'local' for the seed, 'asks' for a signer that prompts, null for one that is to be tried
 export function knownHealth (signer) {
-  if (signer.where !== 'service') return { state: signer.prompts ? 'asks' : 'ready' }
+  if (signer.where !== 'service') return { state: signer.prompts ? 'asks' : 'local' }
   return null
 }
 
-// { state: 'ready' | 'failing', reason? }; `fresh` skips the kept verdict. Two callers asking at
-// once share one signature.
+// { state: 'ready' | 'failing', signed, reason? }. `sign` asks for the test signature, and never
+// settles for a kept verdict. Two callers asking the same thing at once share one attempt.
 const running = new Map()
-export function checkSigner (signer, network, { fresh = false } = {}) {
+export function checkSigner (signer, network, { sign = false } = {}) {
   const key = `${signer.id}:${network.id}`
   const kept = stored()[key]
-  if (!fresh && kept && Date.now() - kept.at < TTL) return Promise.resolve(kept)
-  if (!running.has(key)) running.set(key, sign(signer, network, key).finally(() => running.delete(key)))
-  return running.get(key)
+  if (!sign && kept && Date.now() - kept.at < TTL) return Promise.resolve(kept)
+  const run = `${key}:${sign}`
+  if (!running.has(run)) running.set(run, attempt(signer, network, key, sign).finally(() => running.delete(run)))
+  return running.get(run)
 }
 
-async function sign (signer, network, key) {
+async function attempt (signer, network, key, sign) {
   let handle
   let verdict
   try {
     handle = createWallet(await signer.build(network), network.id)
     const [first] = await loadAccounts(handle, 1)
-    const result = await ACTIONS.signMessage(first.account)
-    verdict = result.ok ? { state: 'ready' } : { state: 'failing', reason: result.text }
+    const result = sign ? await ACTIONS.signMessage(first.account) : { ok: true }
+    verdict = result.ok ? { state: 'ready', signed: sign } : { state: 'failing', signed: sign, reason: result.text }
   } catch (e) {
-    verdict = { state: 'failing', reason: e.message }
+    verdict = { state: 'failing', signed: sign, reason: e.message }
   } finally {
     handle?.wallet.dispose()
   }

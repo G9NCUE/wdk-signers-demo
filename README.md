@@ -2,7 +2,7 @@
 
 One wallet, seven ways to hold the key. A Vite app on the [Tether WDK](https://github.com/tetherto/wdk-wallet-evm)
 where a single `WalletManagerEvm` runs on one `ISigner` at a time: a seed phrase, a Ledger, MetaMask,
-Turnkey, Dfns, Openfort or Fireblocks. Pick a signer among the cards beside the phone (each says in plain words who holds the key, who it is for, and with a dot whether its provider answered a test signature when the page loaded), the phone shows its accounts, balances and
+Turnkey, Dfns, Openfort or Fireblocks. Pick a signer among the cards beside the phone (each says in plain words who holds the key, who it is for, and with a dot whether its provider answered when the page loaded; a button has each one sign a test message), the phone shows its accounts, balances and
 history on Arbitrum One (or Sepolia behind the testnet toggle); sign a message, sign a transaction offline, or send ETH or USDT0
 (gasless, the fee paid in USDT0) to another account the demo controls. Next to the phone, the code behind the wallet highlights the one line where the signer is chosen, and a banner in the phone marks each switch; a log, folded until asked for, tells every call in a plain sentence and keeps the bytes behind it. On a small screen the phone mock drops its frame and the signers become a strip to swipe. A second page, **Shared approval** (the multisig, marked advanced), puts the same signers behind a Safe 2-of-3 and shows a transaction proposed, approved and
 executed by three different owners.

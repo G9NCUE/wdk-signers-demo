@@ -47,7 +47,7 @@ test('the cards beside the phone list the browser signers, then the ones the ser
   assert.equal(await page.$$eval('.snippet .line.changes', l => l.length), 1)
   // each card says who the signer is for, and whether it is ready: the seed always is
   assert.equal(await page.$eval('.rail .signer .for', f => f.textContent), 'For Consumer apps')
-  assert.ok(await page.$('.rail .signer:has-text("Seed phrase") .health.ready'))
+  assert.ok(await page.$('.rail .signer:has-text("Seed phrase") .health.local'))
   assert.equal(await page.$('.switched'), null, 'no switch yet, no banner')
 })
 
@@ -74,7 +74,9 @@ test(`${SIGNER}: accounts, balances and history load on the phone`, async (t) =>
 test(`${SIGNER}: sign message and sign tx succeed and land in the log with their details`, async (t) => {
   if (guard(t)) return
   if (!(await page.$('.state-dot.ready'))) return t.skip('no signer ready')
-  // the log is folded until asked for, showing its latest entry; the test reads the entries
+  // the page opens without the log; once asked for it is folded, showing its latest entry
+  assert.equal(await page.$('.log'), null)
+  await page.click('.view-toggle button:has-text("Phone + log")')
   assert.match(await page.$eval('.log .latest', p => p.textContent), new RegExp(`^${SIGNER} Wallet ready on `))
   await page.click('.log-head .toggle')
   for (const [button, pattern] of [['Sign message', /^Message signed and verified/], ['Sign tx', /^Transaction signed and verified.*Not sent$/]]) {

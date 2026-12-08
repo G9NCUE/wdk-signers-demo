@@ -22,7 +22,10 @@ const PAGES = [
 // the number of signers on offer, in words for the headline
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 // what the dot on a signer's card says
-const HEALTH = { ready: 'ready to sign', checking: 'checking…', failing: 'not responding', asks: 'asks for approval when selected' }
+const HEALTH = { local: 'ready, the key is in this browser', ready: 'provider reachable', signed: 'signed a test message', checking: 'checking…', failing: 'not responding', asks: 'asks for approval when selected' }
+const healthLabel = (h) => HEALTH[h.state === 'ready' && h.signed ? 'signed' : h.state]
+// a provider's error can run to a paragraph; the card keeps its first sentence, the tooltip the rest
+const brief = (text = '') => { const first = text.split(/(?<=\.)\s/)[0]; return first.length > 110 ? first.slice(0, 107) + '…' : first }
 const pageFromHash = () => PAGES.find(p => p.hash === window.location.hash)?.id ?? 'wallet'
 
 
@@ -46,7 +49,7 @@ export default function App () {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(null)
   const [log, setLog] = useState([])
-  const [devOpen, setDevOpen] = useState(true)
+  const [devOpen, setDevOpen] = useState(false) // the log is a developer's view, asked for with the toggle
   const [expanded, setExpanded] = useState(() => new Set())
   const [copied, setCopied] = useState(false)
   const [history, setHistory] = useState(null)
@@ -220,12 +223,13 @@ export default function App () {
     return () => clearTimeout(timer)
   }, [switched])
 
-  // before the demo: every provider behind the service signs once, its card says whether it can
-  const runChecks = useCallback((fresh = false) => {
+  // before the demo: every provider behind the service resolves its account (no signature spent),
+  // its card says whether it answered; the button asks each one for a test signature
+  const runChecks = useCallback((sign = false) => {
     for (const s of signers) {
       if (knownHealth(s) || !s.available || !s.networks?.includes(net.id)) continue
       setHealth(h => ({ ...h, [s.id]: { state: 'checking' } }))
-      checkSigner(s, net, { fresh }).then(verdict => setHealth(h => ({ ...h, [s.id]: verdict })))
+      checkSigner(s, net, { sign }).then(verdict => setHealth(h => ({ ...h, [s.id]: verdict })))
     }
   }, [signers, net])
   useEffect(() => { runChecks() }, [runChecks])
@@ -332,8 +336,8 @@ export default function App () {
               <div className='rail-head'>
                 <h4 className='eyebrow'>Who holds the key</h4>
                 {tried.length > 0 && (
-                  <button className={`recheck ${checking ? 'checking' : failing.length ? 'failing' : 'ready'}`} onClick={() => runChecks(true)} disabled={checking} title='Each provider signs one test message. Click to check again.'>
-                    {checking ? 'checking providers…' : failing.length ? `${failing.length} not responding · recheck` : 'all providers ready · recheck'}
+                  <button className={`recheck ${checking ? 'checking' : failing.length ? 'failing' : 'ready'}`} onClick={() => runChecks(true)} disabled={checking} title='Each provider was asked for its account when the page loaded. Click to have each one sign a test message.'>
+                    {checking ? 'checking providers…' : failing.length ? `${failing.length} not responding · test signatures` : tried.every(s => healthOf(s).signed) ? 'all providers signed a test' : 'all providers reachable · test signatures'}
                   </button>
                 )}
               </div>
@@ -346,14 +350,14 @@ export default function App () {
                     <li key={s.id}>
                       <button className={`signer ${selected?.id === s.id ? 'active' : ''} ${here ? '' : 'off'}`} onClick={() => select(s)} disabled={!here} aria-pressed={selected?.id === s.id} title={s.kind}>
                         <span className='label'>
-                          {state && <span className={`health ${state.state}`} title={HEALTH[state.state]} role='img' aria-label={HEALTH[state.state]} />}
+                          {state && <span className={`health ${state.state}`} title={healthLabel(state)} role='img' aria-label={healthLabel(state)} />}
                           {s.label}
                         </span>
                         <span className={`where ${s.key}`} title={s.where === 'service' ? 'signs through the signer service' : 'signs in the browser'}>{s.key}</span>
                         <span className='model'>{custody.model}</span>
                         {custody.for && <span className='for'><span>For</span> {custody.for}</span>}
                         <span className='kind'>{custody.lives}</span>
-                        {state?.state === 'failing' && <span className='reason'>test signature failed: {state.reason}</span>}
+                        {state?.state === 'failing' && <span className='reason' title={state.reason}>{state.signed ? 'test signature failed' : 'not reachable'}: {brief(state.reason)}</span>}
                         {!s.available && <span className='reason'>{s.reason}</span>}
                         {s.available && !s.networks?.includes(net.id) && <span className='reason'>not configured for {net.label}, switch to {s.networks.map(id => NETWORKS[id].label).join(' or ')}</span>}
                       </button>
