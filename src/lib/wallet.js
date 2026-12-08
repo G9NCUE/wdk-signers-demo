@@ -99,7 +99,7 @@ export const ACTIONS = {
     const ok = recovered === address
     return {
       ok,
-      text: ok ? `message signed, signature recovers to the account` : `recovered ${recovered}`,
+      text: ok ? 'Message signed and verified: the signature matches the account' : `The signature belongs to ${recovered}, not to the account`,
       details: { address, message, signature, recovered }
     }
   },
@@ -120,7 +120,7 @@ export const ACTIONS = {
     const ok = tx.from === address
     return {
       ok,
-      text: ok ? `transaction signed, not sent, ${signed.length / 2 - 1} bytes, from recovers` : `from recovers to ${tx.from}`,
+      text: ok ? 'Transaction signed and verified: it can only come from the account. Not sent' : `The signed transaction comes from ${tx.from}, not from the account`,
       details: { address, unsigned, signed, recovered: tx.from, hash: tx.hash, signature: tx.signature?.serialized }
     }
   },
@@ -150,7 +150,7 @@ export const ACTIONS = {
         }
         return {
           ok: true,
-          text: `sent ${human} to ${toLabel} gasless, user operation ${hash}`,
+          text: `Sent ${human} to ${toLabel}. The network fee was paid in ${asset.symbol}, no ETH needed`,
           link: `${explorer}/address/${address}`,
           details: { from: address, ...options, toLabel, userOperationHash: hash, feeInToken: fee, via: '7702 gasless, gas paid in the token through the paymaster', bundler: network.gasless.bundlerUrl, explorer: `${explorer}/address/${address}` }
         }
@@ -162,7 +162,7 @@ export const ACTIONS = {
         : await account.transfer(options)
       return {
         ok: true,
-        text: `sent ${human} to ${toLabel}, ${hash}`,
+        text: `Sent ${human} to ${toLabel}`,
         link: `${explorer}/tx/${hash}`,
         details: { from: address, ...options, toLabel, hash, fee, via: walletSends(signer) ? 'the wallet (eth_sendTransaction), ERC-20 transfer, gas in the native coin' : 'WalletAccountEvm.transfer, gas in the native coin', explorer: `${explorer}/tx/${hash}` }
       }
@@ -174,7 +174,7 @@ export const ACTIONS = {
       : await account.sendTransaction(request)
     return {
       ok: true,
-      text: `sent ${formatEther(value)} ${network.native} to ${toLabel}, ${hash}`,
+      text: `Sent ${formatEther(value)} ${network.native} to ${toLabel}`,
       link: `${explorer}/tx/${hash}`,
       details: { from: address, ...request, toLabel, hash, fee, via: walletSends(signer) ? 'the wallet (eth_sendTransaction)' : 'WDK sendTransaction, eth_sendRawTransaction', explorer: `${explorer}/tx/${hash}` }
     }

@@ -30,10 +30,10 @@ test('the Multisig tab opens the page on Arbitrum with a configuration dropdown 
   await page.waitForSelector('.nav a')
   // the Safe runs on mainnet; the wallet suite may have left the testnet toggle on
   if (await page.$eval('.testnet-toggle input', i => i.checked)) await page.click('.testnet-toggle')
-  await page.click('.nav a:has-text("WDK Multisig")')
+  await page.click('.nav a:has-text("Shared approval")')
   await page.waitForSelector('.ms')
   assert.equal(await page.evaluate(() => location.hash), '#multisig')
-  assert.equal(await page.$eval('.topbar-title h1', h => h.textContent), 'WDK Multisig')
+  assert.equal(await page.$eval('.topbar-title h1', h => h.textContent), 'WDK Shared approval')
   const options = await page.$$eval('.select option', os => os.map(o => o.textContent))
   assert.deepEqual(options, ['Seed only', 'Multi-signer'])
   await page.waitForFunction(() => !/Loading the Safe/.test(document.querySelector('.banner')?.innerText || ''), null, { timeout: 15000 })
@@ -115,7 +115,7 @@ test('the history keeps executed and expired transactions; a row opens on what i
 
 test('the Wallet tab brings the phone back and no page error was raised', async (t) => {
   if (guard(t)) return
-  await page.click('.nav a:has-text("WDK Signers")')
+  await page.click('.nav a:has-text("Signers")')
   await page.waitForSelector('.phone')
   assert.equal(await page.evaluate(() => location.hash), '#wallet')
   assert.deepEqual(errors.filter(e => !/favicon|net::ERR|Failed to load resource/.test(e)), [])

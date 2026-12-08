@@ -181,7 +181,7 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
             for (const a of accounts) next[`${signerId}:${a.index ?? 0}`] = { phase: 'ready', address: a.address, error: null }
             return next
           })
-          append({ ok: true, signer: entry.label, text: `${accounts.length} owner account${accounts.length > 1 ? 's' : ''} resolved on ${net.label}`, details: { signer: signerId, where: entry.where, accounts: accounts.map(a => ({ index: a.index, path: a.path, address: a.address })) } })
+          append({ ok: true, signer: entry.label, text: `Ready to approve on ${net.label}: ${accounts.length} account${accounts.length > 1 ? 's' : ''}`, details: { signer: signerId, where: entry.where, accounts: accounts.map(a => ({ index: a.index, path: a.path, address: a.address })) } })
           return { entry, handle, accounts }
         } catch (e) {
           handle.wallet.dispose()
@@ -675,7 +675,7 @@ export default function Multisig ({ signers, net, append, serviceError, devOpen 
       <div className='ms'>
         {header}
         <section className='tile'>
-          <h2 className='eyebrow'>Multisig</h2>
+          <h2 className='eyebrow'>Shared approval</h2>
           <p className='muted'>The Safe demo runs on Arbitrum One, where Candide's paymaster takes its fee in USDT0. Switch the Testnet toggle off.</p>
         </section>
       </div>

@@ -480,6 +480,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 
 /* the advanced page keeps its tab, in a lower voice */
 .nav a span { display: inline; height: auto; padding: 0; font: inherit; letter-spacing: inherit; color: inherit; }
+.nav a .brief { display: none; }
+.topbar-inner { gap: 16px; }
+.topbar-right { flex: none; }
 .nav a.quiet { gap: 7px; color: var(--secondary); font-weight: 500; }
 .nav a.quiet:hover, .nav a.quiet[aria-current] { color: var(--ink); }
 .nav a small { padding: 1px 6px; border: 1px solid var(--line-subtle); border-radius: 9px; font: 600 9.5px/13px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -510,8 +513,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   .topbar-left { gap: 10px; }
   .brand { width: 66px; height: 24px; }
   .nav { gap: 2px; }
-  .nav a { height: 36px; padding: 8px; font-size: 13px; letter-spacing: 0.2px; }
-  .nav .wdk, .nav a small { display: none; }
+  .nav a { height: 36px; padding: 8px 7px; font-size: 13px; letter-spacing: 0; }
+  .nav a small, .nav a .full:has(+ .brief) { display: none; }
+  .nav a .brief { display: inline; }
   .view-toggle, .gh-link { display: none; }
   .testnet-toggle { padding: 0 9px 0 7px; gap: 7px; font-size: 12px; }
 
@@ -557,3 +561,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 @keyframes switched { 0% { opacity: 0; transform: translateY(-8px); } 5% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 640px) { .switched-slot { top: 60px; left: 14px; right: 14px; } }
 @media (prefers-reduced-motion: reduce) { .switched { animation: none; } }
+.log .latest { margin: 0; padding: 6px 10px; border: 1px solid var(--line-subtle); border-left: 3px solid var(--success); border-radius: var(--radius-control); background: var(--surface); color: var(--secondary); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+.log .latest.bad { border-left-color: var(--error); }
+.log .latest b { margin-right: 6px; color: var(--ink); font-weight: 600; }

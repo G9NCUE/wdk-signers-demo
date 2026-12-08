@@ -4,8 +4,7 @@ One wallet, seven ways to hold the key. A Vite app on the [Tether WDK](https://g
 where a single `WalletManagerEvm` runs on one `ISigner` at a time: a seed phrase, a Ledger, MetaMask,
 Turnkey, Dfns, Openfort or Fireblocks. Pick a signer among the cards beside the phone (each says in plain words who holds the key, who it is for, and with a dot whether its provider answered a test signature when the page loaded), the phone shows its accounts, balances and
 history on Arbitrum One (or Sepolia behind the testnet toggle); sign a message, sign a transaction offline, or send ETH or USDT0
-(gasless, the fee paid in USDT0) to another account the demo controls. Next to the phone, the code behind the wallet highlights the one line where the signer is chosen, and a banner in the phone marks each switch; a developer panel keeps every call with the bytes behind it. On a small screen the phone mock drops its frame and the signers become a strip to swipe. A second page, **WDK
-Multisig**, puts the same signers behind a Safe 2-of-3 and shows a transaction proposed, approved and
+(gasless, the fee paid in USDT0) to another account the demo controls. Next to the phone, the code behind the wallet highlights the one line where the signer is chosen, and a banner in the phone marks each switch; a log, folded until asked for, tells every call in a plain sentence and keeps the bytes behind it. On a small screen the phone mock drops its frame and the signers become a strip to swipe. A second page, **Shared approval** (the multisig, marked advanced), puts the same signers behind a Safe 2-of-3 and shows a transaction proposed, approved and
 executed by three different owners.
 
 ![The demo: the signer cards, the phone on the seed signer, the code behind it and the log](docs/demo.png)
@@ -48,7 +47,7 @@ outside the WDK's sign-then-broadcast. Fee control, the failover provider and EI
 
 ## Multisig
 
-The **WDK Multisig** tab (top bar) drives a [Safe](https://safe.global) 2-of-3 through the WDK's
+The **Shared approval** tab (top bar) drives a [Safe](https://safe.global) 2-of-3 through the WDK's
 `wdk-protocol-multisig-safe` module, with the owners taken from the same signer catalogue. A
 **Configuration** dropdown switches between two Safes, to show that only the owners change:
 

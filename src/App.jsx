@@ -13,11 +13,11 @@ import Multisig from './pages/Multisig.jsx'
 const TESTNET_KEY = 'wdk-signers-demo.testnet'
 function storedTestnet () { try { return localStorage.getItem(TESTNET_KEY) === '1' } catch { return false } }
 
-// the two pages, as tabs in the top bar; the hash keeps the page across reloads. The Multisig page
-// is the advanced one: its tab is quieter and says so
+// the two pages, as tabs in the top bar; the hash keeps the page across reloads. The multisig page
+// is the advanced one: its tab is quieter, says so, and is named after what it does for a business
 const PAGES = [
   { id: 'wallet', hash: '#wallet', label: 'WDK Signers', short: 'Signers', subtitle: (net, count) => <>One wallet, {(COUNT[count] ?? String(count)).toLowerCase()} ways to hold the key, no app code changes. On {net.label}.</> },
-  { id: 'multisig', hash: '#multisig', label: 'WDK Multisig', short: 'Multisig', advanced: true, subtitle: (net) => <>A Safe 2-of-3 whose owners are signers of the catalogue. Proposed, approved and executed through <code>ISigner</code>, on {net.label}.</> }
+  { id: 'multisig', hash: '#multisig', label: 'WDK Shared approval', short: 'Shared approval', brief: 'Approvals', advanced: true, subtitle: (net) => <>A payment leaves only when 2 of 3 key holders approve. On {net.label}.</> }
 ]
 // the number of signers on offer, in words for the headline
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
@@ -136,7 +136,7 @@ export default function App () {
       append({
         ok: true,
         signer: entry.label,
-        text: `${list.length} account${list.length > 1 ? 's' : ''} resolved on ${network.label}`,
+        text: `Wallet ready on ${network.label}: ${list.length} account${list.length > 1 ? 's' : ''}, key held by ${entry.label}`,
         details: { signer: entry.id, where: entry.where, network: network.id, chainId: network.chainId, accounts: list.map(a => ({ index: a.index, path: a.path, address: a.address })) }
       })
       await refreshBalances(list, network, gen)
@@ -297,7 +297,7 @@ export default function App () {
               {PAGES.map(p => (
                 <li key={p.id}>
                   <a href={p.hash} className={p.advanced ? 'quiet' : ''} role='tab' aria-selected={view === p.id} aria-current={view === p.id ? 'page' : undefined}>
-                    <span><span className='wdk'>WDK </span>{p.short}</span>{p.advanced && <small>advanced</small>}
+                    <span className='full'>{p.short}</span>{p.brief && <span className='brief'>{p.brief}</span>}{p.advanced && <small>advanced</small>}
                   </a>
                 </li>
               ))}

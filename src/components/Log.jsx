@@ -1,9 +1,10 @@
-// The developer log: every signer and Safe call, newest first, each entry expandable on its details.
+// The log: every signer and Safe call in a plain sentence, newest first, each entry expandable on
+// the bytes behind it. Closed until asked for: folded, it shows the latest entry only.
 import { useState } from 'react'
 import { formatDetails } from '../lib/wallet.js'
 
 export default function Log ({ log, expanded, toggle, setExpanded, clear }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false)
   return (
     <section className='log'>
       <div className='log-head'>
@@ -18,7 +19,10 @@ export default function Log ({ log, expanded, toggle, setExpanded, clear }) {
           </span>
         )}
       </div>
-      {open && log.length === 0 && <p className='muted'>Nothing yet. Every signer call lands here with its details.</p>}
+      {open && log.length === 0 && <p className='muted'>Nothing yet. Every signature lands here, with the technical details behind it.</p>}
+      {!open && log[0] && (
+        <p className={`latest ${log[0].ok ? 'ok' : 'bad'}`}><b>{log[0].signer}{log[0].account !== undefined ? ` #${log[0].account}` : ''}</b> {log[0].text}</p>
+      )}
       {open && (
         <ul>
           {log.map(e => {

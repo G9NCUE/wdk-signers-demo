@@ -74,7 +74,10 @@ test(`${SIGNER}: accounts, balances and history load on the phone`, async (t) =>
 test(`${SIGNER}: sign message and sign tx succeed and land in the log with their details`, async (t) => {
   if (guard(t)) return
   if (!(await page.$('.state-dot.ready'))) return t.skip('no signer ready')
-  for (const [button, pattern] of [['Sign message', /message signed/], ['Sign tx', /transaction signed, not sent/]]) {
+  // the log is folded until asked for, showing its latest entry; the test reads the entries
+  assert.match(await page.$eval('.log .latest', p => p.textContent), new RegExp(`^${SIGNER} Wallet ready on `))
+  await page.click('.log-head .toggle')
+  for (const [button, pattern] of [['Sign message', /^Message signed and verified/], ['Sign tx', /^Transaction signed and verified.*Not sent$/]]) {
     const before = await page.$$eval('.log li', l => l.length)
     await page.click(`.action:has-text("${button}")`)
     await page.waitForFunction((n) => document.querySelectorAll('.log li').length > n, before, { timeout: 60000 })
